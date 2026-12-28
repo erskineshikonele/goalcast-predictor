@@ -1,4 +1,4 @@
-import sys, json
+import sys, json, os
 sys.path.append(".")
 from datetime import date
 import pandas as pd
@@ -7,7 +7,7 @@ from app.models import Fixture, Prediction
 from app.ingestion import sync_leagues, sync_fixtures
 from app.predictor import DixonColes
 from app.config import LEAGUES
-import os
+
 DAYS_BACK = int(os.getenv("INGEST_DAYS_BACK", "400"))
 
 def main():
@@ -21,7 +21,7 @@ def main():
             Fixture.home_goals.isnot(None), Fixture.away_goals.isnot(None)
         ).all()
         if len(rows) < 30:
-            print(f"Only {len(rows)} completed matches ? need more history.")
+            print(f"Only {len(rows)} completed matches - need more history.")
             return
 
         df = pd.DataFrame([{
@@ -65,4 +65,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
