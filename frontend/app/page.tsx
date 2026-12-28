@@ -137,7 +137,7 @@ export default function Home() {
         <div className="topbar-left"><Logo size={32} subtitle={false} /></div>
         <div className="topbar-center">
           <div className="search-wrap">
-            <span className="search-icon">??</span>
+            <span className="search-icon"></span>
             <input
               className="search-box"
               placeholder="Search team..."
@@ -201,6 +201,7 @@ export default function Home() {
     </div>
   );
 }
+
 
 
 

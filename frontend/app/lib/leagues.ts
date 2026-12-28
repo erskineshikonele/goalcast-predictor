@@ -42,3 +42,4 @@ export const leagueName = (slug: string) => LEAGUE_NAMES[slug] || slug;
 export const leagueBadge = (slug: string) => LEAGUE_BADGES[slug] || "SO";
 export const leagueCountry = (slug: string) => LEAGUE_COUNTRY[slug] || "Other";
 
+
