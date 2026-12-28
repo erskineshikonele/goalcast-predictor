@@ -30,16 +30,15 @@ export default function LoginScreen({
       return;
     }
 
-    let displayName = email.split("@")[0];
-    if (mode === "register") {
-      displayName = name.trim();
-    }
+    const displayName =
+      mode === "register" ? name.trim() : email.split("@")[0];
 
     onLogin({ name: displayName, email: email.trim().toLowerCase() });
   };
 
-  const demo = () =>
+  const demo = () => {
     onLogin({ name: "Demo Analyst", email: "demo@goalcast.app" });
+  };
 
   return (
     <div className="login-page">
@@ -53,8 +52,8 @@ export default function LoginScreen({
               <span>Clearer.</span>
             </h1>
             <p className="login-lead">
-              Soccer-only predictions, live scores, and model probabilities across
-              the world&apos;s biggest leagues.
+              Soccer-only predictions, live scores, and model probabilities
+              across the world&apos;s biggest leagues.
             </p>
           </div>
           <div className="login-features">
@@ -88,7 +87,9 @@ export default function LoginScreen({
               </button>
               <button
                 type="button"
-                className={mode === "register" ? "login-tab active" : "login-tab"}
+                className={
+                  mode === "register" ? "login-tab active" : "login-tab"
+                }
                 onClick={() => {
                   setMode("register");
                   setError("");
@@ -97,6 +98,7 @@ export default function LoginScreen({
                 Create account
               </button>
             </div>
+
             <h2>{mode === "login" ? "Welcome back" : "Join GoalCast"}</h2>
             <p className="login-sub">
               {mode === "login"
@@ -138,8 +140,10 @@ export default function LoginScreen({
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                placeholder="********"
+                autoComplete={
+                  mode === "login" ? "current-password" : "new-password"
+                }
               />
             </label>
 
