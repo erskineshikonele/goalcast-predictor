@@ -1,0 +1,157 @@
+import httpx
+from datetime import date, timedelta
+from sqlalchemy.orm import Session
+from .models import League, Fixture
+
+BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer"
+LEAGUE_NAMES = {
+    "eng.1": "Premier League",
+    "eng.2": "Championship",
+    "esp.1": "La Liga",
+    "esp.2": "Segunda Division",
+    "ita.1": "Serie A",
+    "ita.2": "Serie B",
+    "ger.1": "Bundesliga",
+    "ger.2": "2. Bundesliga",
+    "fra.1": "Ligue 1",
+    "fra.2": "Ligue 2",
+    "uefa.champions": "Champions League",
+    "uefa.europa": "Europa League",
+    "uefa.europa.conf": "Conference League",
+    "ned.1": "Eredivisie",
+    "por.1": "Primeira Liga",
+}
+
+SLUG_CANDIDATES = {
+    "uefa.champions": ["uefa.champions", "uefa.champions_league"],
+    "uefa.europa": ["uefa.europa", "uefa.europa_league"],
+    "uefa.europa.conf": ["uefa.europa.conf", "uefa.conference", "uefa.europa_conference"],
+}
+
+def _months_between(start, end):
+    y, m = start.year, start.month
+    while (y, m) <= (end.year, end.month):
+        yield f"{y:04d}{m:02d}"
+        m += 1
+        if m > 12:
+            m = 1
+            y += 1
+
+def sync_leagues(db, leagues):
+    for slug in leagues:
+        if not db.query(League).filter_by(slug=slug).first():
+            db.add(League(slug=slug, name=LEAGUE_NAMES.get(slug, slug)))
+    db.commit()
+
+def _parse_and_upsert(db, league_slug, events):
+    added = 0
+    for ev in events:
+        ext = str(ev.get("id"))
+        if not ext:
+            continue
+        comp = (ev.get("competitions") or [{}])[0]
+        competitors = comp.get("competitors") or []
+        home = next((c for c in competitors if c.get("homeAway") == "home"), None)
+        away = next((c for c in competitors if c.get("homeAway") == "away"), None)
+        if not home or not away:
+            continue
+        d = ev.get("date")
+        match_date = date.fromisoformat(d[:10]) if d else None
+
+        status_obj = ev.get("status") or comp.get("status") or {}
+        stype = status_obj.get("type") or {}
+        state = stype.get("state") or ""
+        completed = bool(stype.get("completed")) or state == "post" or stype.get("name") in (
+            "STATUS_FULL_TIME", "STATUS_FINAL", "STATUS_FINAL_PEN", "STATUS_FINAL_AET"
+        )
+        status = "final" if completed else "scheduled"
+
+        hg = int(home["score"]) if completed and home.get("score") is not None else None
+        ag = int(away["score"]) if completed and away.get("score") is not None else None
+
+        existing = db.query(Fixture).filter_by(external_id=ext).first()
+        if existing:
+            existing.status = status
+            existing.home_goals = hg
+            existing.away_goals = ag
+            existing.date = match_date
+            existing.kickoff = d
+            existing.league_slug = league_slug
+        else:
+            db.add(Fixture(
+                external_id=ext,
+                league_slug=league_slug,
+                date=match_date,
+                kickoff=d,
+                home_team=(home.get("team") or {}).get("displayName"),
+                away_team=(away.get("team") or {}).get("displayName"),
+                home_goals=hg,
+                away_goals=ag,
+                status=status,
+            ))
+            added += 1
+    db.commit()
+    return added
+
+def _fetch_scoreboard(client, slug, params):
+    url = f"{BASE}/{slug}/scoreboard"
+    try:
+        r = client.get(url, params=params)
+        r.raise_for_status()
+        return r.json().get("events", [])
+    except Exception as e:
+        print(f"  skipped {slug} {params}: {e}", flush=True)
+        return []
+
+def sync_fixtures(db, league_slugs, season=None):
+    today = date.today()
+    start = today - timedelta(days=400)
+    end = today + timedelta(days=30)
+    months = list(_months_between(start, end))
+    years = list(range(start.year, end.year + 1))
+
+    with httpx.Client(timeout=30) as client:
+        for slug in league_slugs:
+            candidates = SLUG_CANDIDATES.get(slug, [slug])
+            added_total = 0
+            events_seen = 0
+
+            # Monthly first
+            for cand in candidates:
+                cand_added = 0
+                cand_events = 0
+                for ym in months:
+                    print(f"Fetching {slug} ({cand}) {ym}...", flush=True)
+                    events = _fetch_scoreboard(client, cand, {"dates": ym, "limit": 500})
+                    cand_events += len(events)
+                    if events:
+                        cand_added += _parse_and_upsert(db, slug, events)
+                if cand_events > 0:
+                    added_total += cand_added
+                    events_seen += cand_events
+                    print(f"Monthly {slug} via {cand}: {cand_events} events, {cand_added} new.", flush=True)
+                    break
+
+            db_count = db.query(Fixture).filter_by(league_slug=slug).count()
+
+            # Yearly fallback if no events or no fixtures stored
+            if events_seen == 0 or db_count == 0:
+                for cand in candidates:
+                    if events_seen > 0:
+                        break
+                    cand_events = 0
+                    cand_added = 0
+                    for yr in years:
+                        print(f"Yearly {slug} ({cand}) {yr}...", flush=True)
+                        events = _fetch_scoreboard(client, cand, {"dates": f"{yr}", "limit": 1000})
+                        cand_events += len(events)
+                        if events:
+                            cand_added += _parse_and_upsert(db, slug, events)
+                    if cand_events > 0:
+                        added_total += cand_added
+                        events_seen += cand_events
+                        print(f"Yearly {slug} via {cand}: {cand_events} events, {cand_added} new.", flush=True)
+                        break
+
+            db_count = db.query(Fixture).filter_by(league_slug=slug).count()
+            print(f"Done {slug}: {added_total} new fixtures (DB total {db_count}).", flush=True)

@@ -1,0 +1,65 @@
+import sys, json
+sys.path.append(".")
+from datetime import date
+import pandas as pd
+from app.db import SessionLocal, Base, engine
+from app.models import Fixture, Prediction
+from app.ingestion import sync_leagues, sync_fixtures
+from app.predictor import DixonColes
+from app.config import LEAGUES
+
+def main():
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        sync_leagues(db, LEAGUES)
+        sync_fixtures(db, LEAGUES)
+
+        rows = db.query(Fixture).filter(
+            Fixture.home_goals.isnot(None), Fixture.away_goals.isnot(None)
+        ).all()
+        if len(rows) < 30:
+            print(f"Only {len(rows)} completed matches ? need more history.")
+            return
+
+        df = pd.DataFrame([{
+            "home_team": r.home_team, "away_team": r.away_team,
+            "home_goals": r.home_goals, "away_goals": r.away_goals,
+            "date": pd.Timestamp(r.date),
+        } for r in rows]).dropna()
+
+        model = DixonColes().fit(df)
+        print(f"Fitted: home_adv={model.home_adv:.3f} rho={model.rho:.3f}")
+
+        upcoming = db.query(Fixture).filter(
+            Fixture.status.in_(["scheduled", "notstarted", "NS"]),
+            Fixture.date >= date.today(),
+        ).all()
+
+        written = 0
+        skipped_teams = 0
+        for f in upcoming:
+            if f.home_team not in model.idx or f.away_team not in model.idx:
+                skipped_teams += 1
+                continue
+            p = model.predict(f.home_team, f.away_team)
+            existing = db.query(Prediction).filter_by(fixture_external_id=f.external_id).first()
+            if existing:
+                existing.p_home, existing.p_draw, existing.p_away = p["p_home"], p["p_draw"], p["p_away"]
+                existing.p_over25, existing.p_btts = p["p_over25"], p["p_btts"]
+                existing.top_scores = json.dumps(p["top_scores"])
+            else:
+                db.add(Prediction(
+                    fixture_external_id=f.external_id,
+                    p_home=p["p_home"], p_draw=p["p_draw"], p_away=p["p_away"],
+                    p_over25=p["p_over25"], p_btts=p["p_btts"],
+                    top_scores=json.dumps(p["top_scores"]),
+                ))
+            written += 1
+        db.commit()
+        print(f"Wrote {written} predictions (skipped {skipped_teams} unknown-team fixtures).")
+    finally:
+        db.close()
+
+if __name__ == "__main__":
+    main()
