@@ -50,20 +50,39 @@ export default function Home() {
 
   useEffect(() => {
     if (!user) return;
-    fetch(`${API}/predictions`).then((r) => r.json()).then(setPredictions).catch(() => {});
-    fetch(`${API}/results?limit=5000`).then((r) => r.json()).then(setResults).catch(() => {});
-    fetch(`${API}/next?limit=2000`).then((r) => r.json()).then(setNext).catch(() => {});
-    fetch(`${API}/leagues`).then((r) => r.json()).then(setAllLeagues).catch(() => {});
-    fetch(`${API}/backtest/latest`).then((r) => r.json()).then((data) => {
-      const all = (data || []).find((d: any) => d.league === "all");
-      if (all) setBacktest(all);
-      setLoading(false);
-    }).catch(() => setLoading(false));
+    fetch(`${API}/predictions?limit=5000`)
+      .then((r) => r.json())
+      .then(setPredictions)
+      .catch(() => {});
+    fetch(`${API}/results?limit=5000`)
+      .then((r) => r.json())
+      .then(setResults)
+      .catch(() => {});
+    fetch(`${API}/next?limit=2000`)
+      .then((r) => r.json())
+      .then(setNext)
+      .catch(() => {});
+    fetch(`${API}/leagues`)
+      .then((r) => r.json())
+      .then(setAllLeagues)
+      .catch(() => {});
+    fetch(`${API}/backtest/latest`)
+      .then((r) => r.json())
+      .then((data) => {
+        const all = (data || []).find((d: any) => d.league === "all");
+        if (all) setBacktest(all);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
   }, [user]);
 
   useEffect(() => {
     if (!user) return;
-    const load = () => fetch(`${API}/live`).then((r) => r.json()).then(setLive).catch(() => {});
+    const load = () =>
+      fetch(`${API}/live`)
+        .then((r) => r.json())
+        .then(setLive)
+        .catch(() => {});
     load();
     const id = setInterval(load, 20000);
     return () => clearInterval(id);
@@ -82,8 +101,12 @@ export default function Home() {
 
   const leagueCounts = useMemo(() => {
     const m: Record<string, number> = {};
-    allLeagues.forEach((l) => { m[l.slug] = 0; });
-    source.forEach((p: any) => { m[p.league] = (m[p.league] || 0) + 1; });
+    allLeagues.forEach((l) => {
+      m[l.slug] = 0;
+    });
+    source.forEach((p: any) => {
+      m[p.league] = (m[p.league] || 0) + 1;
+    });
     return m;
   }, [source, allLeagues]);
 
@@ -105,7 +128,12 @@ export default function Home() {
       if (selectedDate && (p.date || "").slice(0, 10) !== selectedDate) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
-        if (!(p.home || "").toLowerCase().includes(q) && !(p.away || "").toLowerCase().includes(q)) return false;
+        if (
+          !(p.home || "").toLowerCase().includes(q) &&
+          !(p.away || "").toLowerCase().includes(q)
+        ) {
+          return false;
+        }
       }
       return true;
     });
@@ -122,7 +150,7 @@ export default function Home() {
     return (
       <div className="auth-splash">
         <Logo size={56} />
-        <div>Loading GoalCast?</div>
+        <div>Loading GoalCast...</div>
       </div>
     );
   }
@@ -134,10 +162,11 @@ export default function Home() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="topbar-left"><Logo size={32} subtitle={false} /></div>
+        <div className="topbar-left">
+          <Logo size={32} subtitle={false} />
+        </div>
         <div className="topbar-center">
           <div className="search-wrap">
-            <span className="search-icon"></span>
             <input
               className="search-box"
               placeholder="Search team..."
@@ -148,60 +177,105 @@ export default function Home() {
         </div>
         <div className="topbar-right">
           {backtest && (
-            <span className="stat-pill">LL {backtest.log_loss.toFixed(2)} ? Acc {(backtest.accuracy * 100).toFixed(0)}%</span>
+            <span className="stat-pill">
+              LL {backtest.log_loss.toFixed(2)} / Acc{" "}
+              {(backtest.accuracy * 100).toFixed(0)}%
+            </span>
           )}
           <div className="user-chip">
             <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
             <span className="user-name">{user.name}</span>
-            <button className="logout-btn" onClick={handleLogout}>Log out</button>
+            <button className="logout-btn" onClick={handleLogout}>
+              Log out
+            </button>
           </div>
         </div>
       </header>
 
       <div className="subbar">
         <div className="subbar-label">SOCCER</div>
-        <button className={`sub-tab ${mode === "live" ? "active" : ""}`} onClick={() => { setMode("live"); setSelectedDate(null); }}>
+        <button
+          className={`sub-tab ${mode === "live" ? "active" : ""}`}
+          onClick={() => {
+            setMode("live");
+            setSelectedDate(null);
+          }}
+        >
           Live <span className="cnt">{counts.live}</span>
         </button>
-        <button className={`sub-tab ${mode === "next" ? "active" : ""}`} onClick={() => { setMode("next"); setSelectedDate(null); }}>
+        <button
+          className={`sub-tab ${mode === "next" ? "active" : ""}`}
+          onClick={() => {
+            setMode("next");
+            setSelectedDate(null);
+          }}
+        >
           Next <span className="cnt">{counts.next}</span>
         </button>
-        <button className={`sub-tab ${mode === "predictions" ? "active" : ""}`} onClick={() => { setMode("predictions"); setSelectedDate(null); }}>
+        <button
+          className={`sub-tab ${mode === "predictions" ? "active" : ""}`}
+          onClick={() => {
+            setMode("predictions");
+            setSelectedDate(null);
+          }}
+        >
           Predictions <span className="cnt">{counts.predictions}</span>
         </button>
-        <button className={`sub-tab ${mode === "results" ? "active" : ""}`} onClick={() => { setMode("results"); setSelectedDate(null); }}>
+        <button
+          className={`sub-tab ${mode === "results" ? "active" : ""}`}
+          onClick={() => {
+            setMode("results");
+            setSelectedDate(null);
+          }}
+        >
           Results <span className="cnt">{counts.results}</span>
         </button>
       </div>
 
       <div className="body">
-        <Sidebar leagues={leagueCounts} selected={selectedLeague} onSelect={setSelectedLeague} />
+        <Sidebar
+          leagues={leagueCounts}
+          selected={selectedLeague}
+          onSelect={setSelectedLeague}
+        />
         <main className={`main ${mode === "live" ? "live-mode" : ""}`}>
           <div className="league-summary">
             <span className="league-summary-name">{leagueLabel}</span>
-            <span className="league-summary-count">{leagueFiltered.length} games</span>
-            {selectedDate && <span className="league-summary-shown">- {filtered.length} shown</span>}
+            <span className="league-summary-count">
+              {leagueFiltered.length} games
+            </span>
+            {selectedDate && (
+              <span className="league-summary-shown">
+                / {filtered.length} shown
+              </span>
+            )}
           </div>
           {mode !== "live" && (
-            <DateTabs dates={dates} selected={selectedDate} onSelect={setSelectedDate} />
+            <DateTabs
+              dates={dates}
+              selected={selectedDate}
+              onSelect={setSelectedDate}
+            />
           )}
           {loading ? (
-            <div className="empty">Loading?</div>
+            <div className="empty">Loading...</div>
           ) : mode === "live" ? (
             <LiveList matches={filtered} />
           ) : mode === "next" ? (
             <NextList matches={filtered} />
           ) : mode === "predictions" ? (
-            filtered.length === 0 ? <div className="empty">No predictions match this filter.</div> : <MatchList predictions={filtered} />
+            filtered.length === 0 ? (
+              <div className="empty">No predictions match this filter.</div>
+            ) : (
+              <MatchList predictions={filtered} />
+            )
+          ) : filtered.length === 0 ? (
+            <div className="empty">No results match this filter.</div>
           ) : (
-            filtered.length === 0 ? <div className="empty">No results match this filter.</div> : <ResultsList results={filtered} />
+            <ResultsList results={filtered} />
           )}
         </main>
       </div>
     </div>
   );
 }
-
-
-
-
