@@ -19,7 +19,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11.9"
+          python-version: "3.11"
           cache: "pip"
 
       - name: Install dependencies
@@ -33,3 +33,4 @@ jobs:
           XI_DECAY: "0.0018"
           INGEST_DAYS_BACK: "45"
         run: python scripts/ingest.py
+
