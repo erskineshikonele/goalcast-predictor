@@ -15,16 +15,22 @@ export default function MatchList({ predictions }: { predictions: any[] }) {
         <section key={slug} className="league-section">
           <div className="league-header">
             <span className="side-badge">{leagueBadge(slug)}</span>
-            <span className="league-name">{leagueCountry(slug)} / {leagueName(slug)}</span>
+            <span className="league-name">
+              {leagueCountry(slug)} / {leagueName(slug)}
+            </span>
             <span className="league-count">{matches.length} games</span>
           </div>
           {[...matches]
-            .sort((a, b) => (a.date || "").localeCompare(b.date || "") || a.id.localeCompare(b.id))
-            .map((m) => <MatchRow key={m.id} match={m} />)}
+            .sort(
+              (a, b) =>
+                (a.date || "").localeCompare(b.date || "") ||
+                a.id.localeCompare(b.id)
+            )
+            .map((m) => (
+              <MatchRow key={m.id} match={m} />
+            ))}
         </section>
       ))}
     </div>
   );
 }
-
-
