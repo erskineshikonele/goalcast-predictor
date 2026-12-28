@@ -1,0 +1,35 @@
+﻿name: Scheduled Ingestion
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # every 6 hours UTC
+  workflow_dispatch:        # manual run button in GitHub UI
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.9"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run ingestion
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          LEAGUES: eng.1,esp.1,ita.1,ger.1,fra.1,uefa.champions,uefa.europa,uefa.europa.conf,eng.2,esp.2,ita.2,ger.2,fra.2,ned.1,por.1
+          RHO_INIT: "-0.05"
+          XI_DECAY: "0.0018"
+          INGEST_DAYS_BACK: "45"
+        run: python scripts/ingest.py

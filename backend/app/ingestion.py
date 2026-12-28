@@ -105,8 +105,8 @@ def _fetch_scoreboard(client, slug, params):
 
 def sync_fixtures(db, league_slugs, season=None):
     today = date.today()
-    start = today - timedelta(days=400)
-    end = today + timedelta(days=30)
+    import os\n    start = today - timedelta(days=int(os.getenv('INGEST_DAYS_BACK', '400')))
+    end = today + timedelta(days=200)
     months = list(_months_between(start, end))
     years = list(range(start.year, end.year + 1))
 
@@ -155,3 +155,5 @@ def sync_fixtures(db, league_slugs, season=None):
 
             db_count = db.query(Fixture).filter_by(league_slug=slug).count()
             print(f"Done {slug}: {added_total} new fixtures (DB total {db_count}).", flush=True)
+
+

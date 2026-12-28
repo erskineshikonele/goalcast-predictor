@@ -7,6 +7,8 @@ from app.models import Fixture, Prediction
 from app.ingestion import sync_leagues, sync_fixtures
 from app.predictor import DixonColes
 from app.config import LEAGUES
+import os
+DAYS_BACK = int(os.getenv("INGEST_DAYS_BACK", "400"))
 
 def main():
     Base.metadata.create_all(bind=engine)
@@ -63,3 +65,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
