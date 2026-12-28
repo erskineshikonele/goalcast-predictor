@@ -159,7 +159,7 @@ export default function Home() {
       </header>
 
       <div className="subbar">
-        <div className="subbar-label">? SOCCER</div>
+        <div className="subbar-label">SOCCER</div>
         <button className={`sub-tab ${mode === "live" ? "active" : ""}`} onClick={() => { setMode("live"); setSelectedDate(null); }}>
           Live <span className="cnt">{counts.live}</span>
         </button>
@@ -180,7 +180,7 @@ export default function Home() {
           <div className="league-summary">
             <span className="league-summary-name">{leagueLabel}</span>
             <span className="league-summary-count">{leagueFiltered.length} games</span>
-            {selectedDate && <span className="league-summary-shown">? {filtered.length} shown</span>}
+            {selectedDate && <span className="league-summary-shown">- {filtered.length} shown</span>}
           </div>
           {mode !== "live" && (
             <DateTabs dates={dates} selected={selectedDate} onSelect={setSelectedDate} />
@@ -201,4 +201,6 @@ export default function Home() {
     </div>
   );
 }
+
+
 

@@ -46,7 +46,7 @@ export default function NextList({ matches }: { matches: any[] }) {
               <section key={slug} className="league-section">
                 <div className="league-header">
                   <span className="side-badge">{leagueBadge(slug)}</span>
-                  <span className="league-name">{leagueCountry(slug)} ? {leagueName(slug)}</span>
+                  <span className="league-name">{leagueCountry(slug)} / {leagueName(slug)}</span>
                   <span className="league-count">{list.length} games</span>
                 </div>
                 {[...list]
@@ -58,9 +58,9 @@ export default function NextList({ matches }: { matches: any[] }) {
                       <div key={m.id} className="next-row">
                         <span className="next-time">{timeOf(m.kickoff)}</span>
                         <span className="match-team home">{m.home}</span>
-                        <span className="pred-score">{topScore ? topScore.score.replace("-", " : ") : "?"}</span>
+                        <span className="pred-score">{topScore / topScore.score.replace("-", " : ") : "-"}</span>
                         <span className="match-team away">{m.away}</span>
-                        {pick ? <span className="pick-badge high">{pick.label}<small>{Math.round(pick.p * 100)}%</small></span> : <span />}
+                        {pick / <span className="pick-badge high">{pick.label}<small>{Math.round(pick.p * 100)}%</small></span> : <span />}
                       </div>
                     );
                   })}
@@ -72,3 +72,5 @@ export default function NextList({ matches }: { matches: any[] }) {
     </div>
   );
 }
+
+

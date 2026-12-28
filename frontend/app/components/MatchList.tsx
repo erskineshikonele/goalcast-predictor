@@ -15,7 +15,7 @@ export default function MatchList({ predictions }: { predictions: any[] }) {
         <section key={slug} className="league-section">
           <div className="league-header">
             <span className="side-badge">{leagueBadge(slug)}</span>
-            <span className="league-name">{leagueCountry(slug)} ? {leagueName(slug)}</span>
+            <span className="league-name">{leagueCountry(slug)} / {leagueName(slug)}</span>
             <span className="league-count">{matches.length} games</span>
           </div>
           {[...matches]
@@ -26,3 +26,4 @@ export default function MatchList({ predictions }: { predictions: any[] }) {
     </div>
   );
 }
+

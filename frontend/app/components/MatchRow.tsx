@@ -38,7 +38,7 @@ export default function MatchRow({ match }: { match: any }) {
         <span className="match-time">{timeLabel(match)}</span>
         <span className="match-team home">{match.home}</span>
         <span className="score-col">
-          <span className="pred-score">{topScore ? topScore.score.replace("-", " : ") : "?"}</span>
+          <span className="pred-score">{topScore ? topScore.score.replace("-", " : ") : "-"}</span>
           <span className="pred-label">predicted</span>
         </span>
         <span className="match-team away">{match.away}</span>
@@ -51,3 +51,4 @@ export default function MatchRow({ match }: { match: any }) {
     </div>
   );
 }
+

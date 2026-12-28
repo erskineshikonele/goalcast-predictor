@@ -39,5 +39,6 @@ export const LEAGUE_COUNTRY: Record<string, string> = {
 export const TOP_5 = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
 
 export const leagueName = (slug: string) => LEAGUE_NAMES[slug] || slug;
-export const leagueBadge = (slug: string) => LEAGUE_BADGES[slug] || "?";
+export const leagueBadge = (slug: string) => LEAGUE_BADGES[slug] || "SO";
 export const leagueCountry = (slug: string) => LEAGUE_COUNTRY[slug] || "Other";
+
