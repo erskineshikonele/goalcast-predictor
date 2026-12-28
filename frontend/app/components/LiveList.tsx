@@ -17,7 +17,9 @@ export default function LiveList({ matches }: { matches: any[] }) {
     byLeague[m.league].push(m);
   });
 
-  if (matches.length === 0) return <div className="empty">No live matches right now.</div>;
+  if (matches.length === 0) {
+    return <div className="empty">No live matches right now.</div>;
+  }
 
   return (
     <div className="match-list">
@@ -25,7 +27,9 @@ export default function LiveList({ matches }: { matches: any[] }) {
         <section key={slug} className="league-section">
           <div className="league-header">
             <span className="side-badge">{leagueBadge(slug)}</span>
-            <span className="league-name">{leagueCountry(slug)} / {leagueName(slug)}</span>
+            <span className="league-name">
+              {leagueCountry(slug)} / {leagueName(slug)}
+            </span>
             <span className="league-count">{list.length} live</span>
           </div>
           {list.map((m) => {
@@ -35,9 +39,18 @@ export default function LiveList({ matches }: { matches: any[] }) {
               <div key={m.id} className="live-row">
                 <span className="live-clock">{clock}</span>
                 <span className="match-team home">{m.home}</span>
-                <span className="live-score">{m.home_goals} : {m.away_goals}</span>
+                <span className="live-score">
+                  {m.home_goals} : {m.away_goals}
+                </span>
                 <span className="match-team away">{m.away}</span>
-                {pick / <span className="pick-badge high">{pick.label}<small>{Math.round(pick.p * 100)}%</small></span> : <span />}
+                {pick ? (
+                  <span className="pick-badge high">
+                    {pick.label}
+                    <small>{Math.round(pick.p * 100)}%</small>
+                  </span>
+                ) : (
+                  <span />
+                )}
               </div>
             );
           })}
@@ -46,5 +59,3 @@ export default function LiveList({ matches }: { matches: any[] }) {
     </div>
   );
 }
-
-
