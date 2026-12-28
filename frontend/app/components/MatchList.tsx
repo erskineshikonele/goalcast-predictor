@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import MatchRow from "./MatchRow";
 import { leagueName, leagueBadge, leagueCountry } from "../lib/leagues";
 
@@ -26,6 +26,5 @@ export default function MatchList({ predictions }: { predictions: any[] }) {
     </div>
   );
 }
-
 
 

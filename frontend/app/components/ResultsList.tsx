@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { leagueName, leagueBadge, leagueCountry } from "../lib/leagues";
 
 function shortDate(d: string) {
@@ -38,6 +38,5 @@ export default function ResultsList({ results }: { results: any[] }) {
     </div>
   );
 }
-
 
 
