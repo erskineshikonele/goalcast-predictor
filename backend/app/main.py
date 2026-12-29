@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from .db import Base, engine, get_db
 from .models import Fixture, Prediction, League, BacktestResult, User
-from .config import LEAGUES
+from .config import LEAGUES, FRONTEND_URL
 from .auth import (
     hash_password,
     verify_password,
@@ -91,6 +91,7 @@ def auth_register(req: RegisterRequest, db: Session = Depends(get_db)):
     db.refresh(user)
 
     token = create_access_token(user.id, user.email)
+    print(f"[auth] registered {email} id={user.id}", flush=True)
     return {"access_token": token, "token_type": "bearer", "user": _public_user(user)}
 
 
@@ -102,6 +103,7 @@ def auth_login(req: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     token = create_access_token(user.id, user.email)
+    print(f"[auth] login {email}", flush=True)
     return {"access_token": token, "token_type": "bearer", "user": _public_user(user)}
 
 
@@ -125,11 +127,14 @@ def auth_me(
 def auth_forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
     email = req.email.strip().lower()
     generic = {"message": "If an account exists for that email, a reset link has been sent."}
+
     if "@" not in email:
+        print(f"[forgot] invalid email input: {email}", flush=True)
         return generic
 
     user = db.query(User).filter_by(email=email).first()
     if not user:
+        print(f"[forgot] no user found for {email}", flush=True)
         return generic
 
     raw_token, token_hash = generate_reset_token()
@@ -138,7 +143,11 @@ def auth_forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_d
     db.commit()
 
     reset_link = f"{FRONTEND_URL.rstrip('/')}/reset-password?token={raw_token}"
-    send_reset_email(user.email, user.name, reset_link)
+    print(f"[forgot] reset link for {email}: {reset_link}", flush=True)
+
+    sent = send_reset_email(user.email, user.name, reset_link)
+    print(f"[forgot] email sent={sent} for {email}", flush=True)
+
     return generic
 
 
@@ -156,12 +165,14 @@ def auth_reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)
         .first()
     )
     if not user:
+        print("[reset] invalid or expired token", flush=True)
         raise HTTPException(status_code=400, detail="Invalid or expired reset token")
 
     user.password_hash = hash_password(req.password)
     user.reset_token_hash = None
     user.reset_token_expires = None
     db.commit()
+    print(f"[reset] password updated for {user.email}", flush=True)
     return {"message": "Password updated successfully"}
 
 

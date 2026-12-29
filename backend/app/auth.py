@@ -67,6 +67,7 @@ def send_reset_email(to_email: str, name: str, reset_link: str) -> bool:
       <p style="font-size:11px;color:#5f7a87;word-break:break-all">Or copy this link: {reset_link}</p>
     </div>
     """
+
     if not RESEND_API_KEY:
         print(f"[DEV] Password reset link for {to_email}: {reset_link}", flush=True)
         return True
@@ -87,9 +88,10 @@ def send_reset_email(to_email: str, name: str, reset_link: str) -> bool:
             timeout=20,
         )
         if r.status_code >= 400:
-            print(f"Resend error {r.status_code}: {r.text}", flush=True)
+            print(f"[resend] error {r.status_code}: {r.text}", flush=True)
             return False
+        print(f"[resend] success {r.status_code}: {r.text}", flush=True)
         return True
     except Exception as e:
-        print(f"Resend exception: {e}", flush=True)
+        print(f"[resend] exception: {e}", flush=True)
         return False
