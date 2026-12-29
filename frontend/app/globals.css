@@ -328,3 +328,61 @@ button{font:inherit;color:inherit}
   font-size: 12px;
   font-weight: 600;
 }
+
+
+/* --- Slide transitions & controls --- */
+@keyframes gcSlideLeft {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes gcSlideRight {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.slide-pane {
+  animation-duration: 220ms;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+.slide-left { animation-name: gcSlideLeft; }
+.slide-right { animation-name: gcSlideRight; }
+
+.slide-arrow {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  border-radius: 4px;
+  width: 26px;
+  height: 26px;
+  margin: 6px 4px;
+  cursor: pointer;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.slide-arrow:hover:not(:disabled) {
+  color: var(--green);
+  border-color: rgba(20, 220, 75, 0.45);
+}
+.slide-arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.back-btn {
+  margin-left: auto;
+  margin-top: 6px;
+  margin-bottom: 6px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.back-btn:hover {
+  color: var(--green);
+  border-color: rgba(20, 220, 75, 0.45);
+}

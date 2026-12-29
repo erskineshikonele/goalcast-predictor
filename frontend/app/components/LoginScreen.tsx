@@ -13,12 +13,23 @@ export default function LoginScreen({
   onLogin: (payload: AuthPayload) => void;
 }) {
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
+  const [slideDir, setSlideDir] = useState<"left" | "right">("left");
+  const [slideKey, setSlideKey] = useState(0);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const goMode = (next: "login" | "register" | "forgot") => {
+    const order = { login: 0, register: 1, forgot: 2 };
+    setSlideDir(order[next] >= order[mode] ? "left" : "right");
+    setSlideKey((k) => k + 1);
+    setMode(next);
+    setError("");
+    setInfo("");
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -58,7 +69,7 @@ export default function LoginScreen({
       }
       onLogin({ token: data.access_token, user: data.user });
     } catch {
-      setError("Could not reach the server. Try again in a moment.");
+      setError("Server is waking up or unreachable. Try again in a moment.");
     } finally {
       setBusy(false);
     }
@@ -89,7 +100,7 @@ export default function LoginScreen({
           "If that email exists, a password reset link has been sent. Check your inbox."
       );
     } catch {
-      setError("Could not reach the server. Try again in a moment.");
+      setError("Server is waking up or unreachable. Try again in a moment.");
     } finally {
       setBusy(false);
     }
@@ -107,23 +118,15 @@ export default function LoginScreen({
               <span>Clearer.</span>
             </h1>
             <p className="login-lead">
-              Soccer-only predictions, live scores, and model probabilities
-              across the world&apos;s biggest leagues.
+              Soccer-only predictions, live scores, and model probabilities across
+              the world&apos;s biggest leagues.
             </p>
           </div>
           <div className="login-features">
-            <div>
-              <b>Live</b> in-play scores and clocks
-            </div>
-            <div>
-              <b>Next</b> fixtures with kickoff times
-            </div>
-            <div>
-              <b>1X2 / BTTS / Over 2.5</b> probabilities
-            </div>
-            <div>
-              <b>Top scorelines</b> from Dixon-Coles
-            </div>
+            <div><b>Live</b> in-play scores and clocks</div>
+            <div><b>Next</b> fixtures with kickoff times</div>
+            <div><b>1X2 / BTTS / Over 2.5</b> probabilities</div>
+            <div><b>Top scorelines</b> from Dixon-Coles</div>
           </div>
         </section>
 
@@ -133,146 +136,124 @@ export default function LoginScreen({
               <button
                 type="button"
                 className={mode === "login" ? "login-tab active" : "login-tab"}
-                onClick={() => {
-                  setMode("login");
-                  setError("");
-                  setInfo("");
-                }}
+                onClick={() => goMode("login")}
               >
                 Sign in
               </button>
               <button
                 type="button"
-                className={
-                  mode === "register" ? "login-tab active" : "login-tab"
-                }
-                onClick={() => {
-                  setMode("register");
-                  setError("");
-                  setInfo("");
-                }}
+                className={mode === "register" ? "login-tab active" : "login-tab"}
+                onClick={() => goMode("register")}
               >
                 Create account
               </button>
             </div>
 
-            <h2>
-              {mode === "login"
-                ? "Welcome back"
-                : mode === "register"
-                ? "Join GoalCast"
-                : "Reset password"}
-            </h2>
-            <p className="login-sub">
-              {mode === "login"
-                ? "Sign in to see today's predictions."
-                : mode === "register"
-                ? "Create an account to access GoalCast."
-                : "Enter your email and we will send you a reset link."}
-            </p>
-          </div>
+            <div key={`${mode}-${slideKey}`} className={`slide-pane slide-${slideDir}`}>
+              <h2>
+                {mode === "login"
+                  ? "Welcome back"
+                  : mode === "register"
+                  ? "Join GoalCast"
+                  : "Reset password"}
+              </h2>
+              <p className="login-sub">
+                {mode === "login"
+                  ? "Sign in to see today's predictions."
+                  : mode === "register"
+                  ? "Create an account to access GoalCast."
+                  : "Enter your email and we will send you a reset link."}
+              </p>
 
-          {mode === "forgot" ? (
-            <form onSubmit={submitForgot} className="login-form">
-              <label className="field">
-                <span>Email</span>
-                <input
-                  className="input"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                />
-              </label>
+              {mode === "forgot" ? (
+                <form onSubmit={submitForgot} className="login-form" style={{ marginTop: 16 }}>
+                  <label className="field">
+                    <span>Email</span>
+                    <input
+                      className="input"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                    />
+                  </label>
 
-              {error && <div className="login-error">{error}</div>}
-              {info && <div className="login-info">{info}</div>}
+                  {error && <div className="login-error">{error}</div>}
+                  {info && <div className="login-info">{info}</div>}
 
-              <button className="btn-primary" type="submit" disabled={busy}>
-                {busy ? "Sending..." : "Send reset link"}
-              </button>
-
-              <button
-                className="btn-ghost"
-                type="button"
-                onClick={() => {
-                  setMode("login");
-                  setError("");
-                  setInfo("");
-                }}
-              >
-                Back to sign in
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={submit} className="login-form">
-              {mode === "register" && (
-                <label className="field">
-                  <span>Name</span>
-                  <input
-                    className="input"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Your name"
-                    autoComplete="name"
-                  />
-                </label>
-              )}
-
-              <label className="field">
-                <span>Email</span>
-                <input
-                  className="input"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                />
-              </label>
-
-              <label className="field">
-                <span>Password</span>
-                <input
-                  className="input"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="********"
-                  autoComplete={
-                    mode === "login" ? "current-password" : "new-password"
-                  }
-                />
-              </label>
-
-              {mode === "login" && (
-                <div className="forgot-row">
-                  <button
-                    type="button"
-                    className="forgot-link"
-                    onClick={() => {
-                      setMode("forgot");
-                      setError("");
-                      setInfo("");
-                    }}
-                  >
-                    Forgot password?
+                  <button className="btn-primary" type="submit" disabled={busy}>
+                    {busy ? "Sending..." : "Send reset link"}
                   </button>
-                </div>
+
+                  <button
+                    className="btn-ghost"
+                    type="button"
+                    onClick={() => goMode("login")}
+                  >
+                    Back to sign in
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={submit} className="login-form" style={{ marginTop: 16 }}>
+                  {mode === "register" && (
+                    <label className="field">
+                      <span>Name</span>
+                      <input
+                        className="input"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Your name"
+                        autoComplete="name"
+                      />
+                    </label>
+                  )}
+
+                  <label className="field">
+                    <span>Email</span>
+                    <input
+                      className="input"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                    />
+                  </label>
+
+                  <label className="field">
+                    <span>Password</span>
+                    <input
+                      className="input"
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="********"
+                      autoComplete={mode === "login" ? "current-password" : "new-password"}
+                    />
+                  </label>
+
+                  {mode === "login" && (
+                    <div className="forgot-row">
+                      <button
+                        type="button"
+                        className="forgot-link"
+                        onClick={() => goMode("forgot")}
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                  )}
+
+                  {error && <div className="login-error">{error}</div>}
+
+                  <button className="btn-primary" type="submit" disabled={busy}>
+                    {busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
+                  </button>
+                </form>
               )}
-
-              {error && <div className="login-error">{error}</div>}
-
-              <button className="btn-primary" type="submit" disabled={busy}>
-                {busy
-                  ? "Please wait..."
-                  : mode === "login"
-                  ? "Sign in"
-                  : "Create account"}
-              </button>
-            </form>
-          )}
+            </div>
+          </div>
 
           <div className="login-foot">
             Passwords are securely hashed with bcrypt and never stored in plain text.
