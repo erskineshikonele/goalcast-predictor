@@ -623,3 +623,79 @@ button{font:inherit;color:inherit}
 @media (max-width: 900px) {
   .league-summary-inline { margin-left: 0; width: 100%; justify-content: space-between; }
 }
+
+
+/* --- League table live now strip, group titles, league toggle --- */
+.league-view-toggle {
+  display: flex;
+  gap: 6px;
+  margin-right: 8px;
+}
+.live-now-strip {
+  padding: 10px 16px;
+  background: rgba(20, 220, 75, 0.06);
+  border-bottom: 1px solid var(--line2);
+}
+.live-now-title {
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--green);
+  margin-bottom: 6px;
+}
+.live-now-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.live-now-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid rgba(20, 220, 75, 0.35);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--text);
+}
+.live-now-score {
+  color: #fff;
+  font-size: 13px;
+}
+.live-now-team {
+  font-weight: 600;
+}
+.group-title {
+  margin: 12px 16px 6px;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--dim);
+}
+.table-group-wrap {
+  margin-bottom: 18px;
+}
+.live-team-row {
+  background: rgba(20, 220, 75, 0.05);
+}
+.live-pill {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(20, 220, 75, 0.16);
+  border: 1px solid rgba(20, 220, 75, 0.45);
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 800;
+}
+.next-pill {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}

@@ -47,6 +47,7 @@ export default function Home() {
   const [topTab, setTopTab] = useState<TopTab>("matches");
   const [matchSub, setMatchSub] = useState<MatchSubTab>("upcoming");
   const [upcomingFilter, setUpcomingFilter] = useState<UpcomingFilter>("predicted");
+  const [leagueView, setLeagueView] = useState<"matches" | "table">("matches");
   const [loading, setLoading] = useState(true);
 
   const [slideDir, setSlideDir] = useState<"left" | "right">("left");
@@ -140,6 +141,14 @@ export default function Home() {
     setSelectedDate(null);
   };
 
+  const handleSelectLeague = (slug: string | null) => {
+    setSelectedLeague(slug);
+    setSelectedDate(null);
+    if (topTab === "matches") {
+      setLeagueView("matches");
+    }
+  };
+
   const toggleFavLeague = (slug: string) => {
     setFavLeagues((prev) => {
       const nxt = prev.includes(slug) ? prev.filter((x) => x !== slug) : [...prev, slug];
@@ -212,9 +221,15 @@ export default function Home() {
   const leagueCounts = useMemo(() => {
     const m: Record<string, number> = {};
     allLeagues.forEach((l) => { m[l.slug] = 0; });
-    matchSource.forEach((p: any) => { m[p.league] = (m[p.league] || 0) + 1; });
+    const all = [...predictions, ...next, ...results, ...live];
+    const seen = new Set<string>();
+    all.forEach((p: any) => {
+      if (!p?.id || seen.has(String(p.id))) return;
+      seen.add(String(p.id));
+      m[p.league] = (m[p.league] || 0) + 1;
+    });
     return m;
-  }, [matchSource, allLeagues]);
+  }, [predictions, next, results, live, allLeagues]);
 
   const leagueFiltered = useMemo(() => {
     return matchSource.filter((p: any) => !selectedLeague || p.league === selectedLeague);
@@ -289,6 +304,8 @@ export default function Home() {
 
   const tableLeague = selectedLeague || "eng.1";
   const leagueLabel = selectedLeague ? leagueName(selectedLeague) : "All leagues";
+  const fallbackFixtures = [...results, ...live, ...next, ...predictions];
+  const showingLeagueTableInline = topTab === "matches" && selectedLeague && leagueView === "table";
 
   return (
     <div className="app-shell">
@@ -344,7 +361,7 @@ export default function Home() {
         <Sidebar
           leagues={leagueCounts}
           selected={selectedLeague}
-          onSelect={setSelectedLeague}
+          onSelect={handleSelectLeague}
           favoriteLeagues={favLeagues}
           favoriteTeams={favTeams}
           onToggleFavoriteLeague={toggleFavLeague}
@@ -363,33 +380,56 @@ export default function Home() {
           {topTab === "matches" && (
             <>
               <div className="match-subbar">
-                <button
-                  className={`sub-pill ${matchSub === "live" ? "active" : ""}`}
-                  onClick={() => switchMatchSub("live")}
-                >
-                  Live <span className="cnt">{live.length}</span>
-                </button>
-                <button
-                  className={`sub-pill ${matchSub === "upcoming" ? "active" : ""}`}
-                  onClick={() => switchMatchSub("upcoming")}
-                >
-                  Upcoming <span className="cnt">{next.length}</span>
-                </button>
-                <button
-                  className={`sub-pill ${matchSub === "results" ? "active" : ""}`}
-                  onClick={() => switchMatchSub("results")}
-                >
-                  Results <span className="cnt">{results.length}</span>
-                </button>
+                {selectedLeague ? (
+                  <>
+                    <div className="league-view-toggle">
+                      <button
+                        className={`filter-pill ${leagueView === "matches" ? "active" : ""}`}
+                        onClick={() => setLeagueView("matches")}
+                      >
+                        Matches
+                      </button>
+                      <button
+                        className={`filter-pill ${leagueView === "table" ? "active" : ""}`}
+                        onClick={() => setLeagueView("table")}
+                      >
+                        Table
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      className={`sub-pill ${matchSub === "live" ? "active" : ""}`}
+                      onClick={() => switchMatchSub("live")}
+                    >
+                      Live <span className="cnt">{live.length}</span>
+                    </button>
+                    <button
+                      className={`sub-pill ${matchSub === "upcoming" ? "active" : ""}`}
+                      onClick={() => switchMatchSub("upcoming")}
+                    >
+                      Upcoming <span className="cnt">{next.length}</span>
+                    </button>
+                    <button
+                      className={`sub-pill ${matchSub === "results" ? "active" : ""}`}
+                      onClick={() => switchMatchSub("results")}
+                    >
+                      Results <span className="cnt">{results.length}</span>
+                    </button>
+                  </>
+                )}
 
                 <div className="league-summary-inline">
                   <span className="league-summary-name">{leagueLabel}</span>
                   <span className="league-summary-count">{leagueFiltered.length} games</span>
-                  <button className="mini-add" onClick={exportCsv}>Export CSV</button>
+                  {!showingLeagueTableInline && (
+                    <button className="mini-add" onClick={exportCsv}>Export CSV</button>
+                  )}
                 </div>
               </div>
 
-              {matchSub === "upcoming" && (
+              {!selectedLeague && matchSub === "upcoming" && !showingLeagueTableInline && (
                 <div className="upcoming-filters">
                   <button
                     className={`filter-pill ${upcomingFilter === "all" ? "active" : ""}`}
@@ -412,7 +452,7 @@ export default function Home() {
                 </div>
               )}
 
-              {matchSub !== "live" && (
+              {!selectedLeague && matchSub !== "live" && (
                 <DateTabs dates={dates} selected={selectedDate} onSelect={setSelectedDate} />
               )}
             </>
@@ -430,26 +470,40 @@ export default function Home() {
                   {leagueName(slug)}
                 </button>
               ))}
-              {selectedLeague && !TOP_5.includes(selectedLeague) && (
+              <button
+                className={`filter-pill ${tableLeague === "uefa.champions" ? "active" : ""}`}
+                onClick={() => setSelectedLeague("uefa.champions")}
+              >
+                Champions League
+              </button>
+              <button
+                className={`filter-pill ${tableLeague === "rsa.1" ? "active" : ""}`}
+                onClick={() => setSelectedLeague("rsa.1")}
+              >
+                South Africa PSL
+              </button>
+              {selectedLeague && !TOP_5.includes(selectedLeague) && selectedLeague !== "uefa.champions" && selectedLeague !== "rsa.1" && (
                 <button className="filter-pill active">{leagueName(selectedLeague)}</button>
               )}
             </div>
           )}
 
-          <div key={`${topTab}-${matchSub}-${upcomingFilter}-${slideKey}`} className={`slide-pane slide-${slideDir}`}>
+          <div key={`${topTab}-${matchSub}-${upcomingFilter}-${leagueView}-${slideKey}`} className={`slide-pane slide-${slideDir}`}>
             {topTab === "leaderboard" ? (
               <Leaderboard token={token} />
             ) : topTab === "model" ? (
               <ModelPerformance />
             ) : topTab === "tables" ? (
-              <LeagueTable slug={tableLeague} />
+              <LeagueTable slug={tableLeague} fallbackFixtures={fallbackFixtures} />
+            ) : showingLeagueTableInline ? (
+              <LeagueTable slug={selectedLeague as string} fallbackFixtures={fallbackFixtures} />
             ) : loading ? (
               <div className="empty">Loading...</div>
             ) : matchSub === "live" ? (
               <LiveList matches={filtered} />
             ) : matchSub === "upcoming" ? (
               <>
-                {upcomingFilter === "value" && (
+                {upcomingFilter === "value" && !selectedLeague && (
                   <TopValueStrip predictions={filtered} onAddLeg={addLeg} />
                 )}
                 {filtered.length === 0 ? (
@@ -478,4 +532,3 @@ export default function Home() {
     </div>
   );
 }
-

@@ -21,13 +21,16 @@ LEAGUE_NAMES = {
     "uefa.europa.conf": "Conference League",
     "ned.1": "Eredivisie",
     "por.1": "Primeira Liga",
+    "rsa.1": "South Africa Premier Division",
 }
 
 SLUG_CANDIDATES = {
     "uefa.champions": ["uefa.champions", "uefa.champions_league"],
     "uefa.europa": ["uefa.europa", "uefa.europa_league"],
     "uefa.europa.conf": ["uefa.europa.conf", "uefa.conference", "uefa.europa_conference"],
+    "rsa.1": ["rsa.1", "rsa.psl", "rsa.premier"],
 }
+
 
 def _months_between(start, end):
     y, m = start.year, start.month
@@ -38,37 +41,59 @@ def _months_between(start, end):
             m = 1
             y += 1
 
+
 def sync_leagues(db, leagues):
     for slug in leagues:
         if not db.query(League).filter_by(slug=slug).first():
             db.add(League(slug=slug, name=LEAGUE_NAMES.get(slug, slug)))
     db.commit()
 
+
 def _parse_and_upsert(db, league_slug, events):
     added = 0
     for ev in events:
-        ext = str(ev.get("id"))
-        if not ext:
+        ext = str(ev.get("id") or "").strip()
+        if not ext or ext == "None":
             continue
         comp = (ev.get("competitions") or [{}])[0]
         competitors = comp.get("competitors") or []
-        home = next((c for c in competitors if c.get("homeAway") == "home"), None)
-        away = next((c for c in competitors if c.get("homeAway") == "away"), None)
+
+        home = next((c for c in competitors if (c.get("homeAway") or "").lower() == "home"), None)
+        away = next((c for c in competitors if (c.get("homeAway") or "").lower() == "away"), None)
+        if (not home or not away) and len(competitors) >= 2:
+            home, away = competitors[0], competitors[1]
         if not home or not away:
             continue
+
+        def team_name(c):
+            t = c.get("team") or {}
+            return (
+                t.get("displayName")
+                or t.get("shortDisplayName")
+                or t.get("name")
+                or t.get("abbreviation")
+                or "TBD"
+            )
+
         d = ev.get("date")
         match_date = date.fromisoformat(d[:10]) if d else None
 
         status_obj = ev.get("status") or comp.get("status") or {}
         stype = status_obj.get("type") or {}
-        state = stype.get("state") or ""
-        completed = bool(stype.get("completed")) or state == "post" or stype.get("name") in (
-            "STATUS_FULL_TIME", "STATUS_FINAL", "STATUS_FINAL_PEN", "STATUS_FINAL_AET"
+        state = (stype.get("state") or "").lower()
+        name = stype.get("name") or ""
+        completed = bool(stype.get("completed")) or state == "post" or name in (
+            "STATUS_FULL_TIME",
+            "STATUS_FINAL",
+            "STATUS_FINAL_PEN",
+            "STATUS_FINAL_AET",
         )
+        if state in ("pre", "in") or name in ("STATUS_SCHEDULED", "STATUS_IN_PROGRESS", "STATUS_HALFTIME"):
+            completed = False
         status = "final" if completed else "scheduled"
 
-        hg = int(home["score"]) if completed and home.get("score") is not None else None
-        ag = int(away["score"]) if completed and away.get("score") is not None else None
+        hg = int(home["score"]) if completed and home.get("score") not in (None, "") else None
+        ag = int(away["score"]) if completed and away.get("score") not in (None, "") else None
 
         existing = db.query(Fixture).filter_by(external_id=ext).first()
         if existing:
@@ -78,21 +103,26 @@ def _parse_and_upsert(db, league_slug, events):
             existing.date = match_date
             existing.kickoff = d
             existing.league_slug = league_slug
+            existing.home_team = team_name(home)
+            existing.away_team = team_name(away)
         else:
-            db.add(Fixture(
-                external_id=ext,
-                league_slug=league_slug,
-                date=match_date,
-                kickoff=d,
-                home_team=(home.get("team") or {}).get("displayName"),
-                away_team=(away.get("team") or {}).get("displayName"),
-                home_goals=hg,
-                away_goals=ag,
-                status=status,
-            ))
+            db.add(
+                Fixture(
+                    external_id=ext,
+                    league_slug=league_slug,
+                    date=match_date,
+                    kickoff=d,
+                    home_team=team_name(home),
+                    away_team=team_name(away),
+                    home_goals=hg,
+                    away_goals=ag,
+                    status=status,
+                )
+            )
             added += 1
     db.commit()
     return added
+
 
 def _fetch_scoreboard(client, slug, params):
     url = f"{BASE}/{slug}/scoreboard"
@@ -103,6 +133,7 @@ def _fetch_scoreboard(client, slug, params):
     except Exception as e:
         print(f"  skipped {slug} {params}: {e}", flush=True)
         return []
+
 
 def sync_fixtures(db, league_slugs, season=None):
     today = date.today()
@@ -118,7 +149,6 @@ def sync_fixtures(db, league_slugs, season=None):
             added_total = 0
             events_seen = 0
 
-            # Monthly first
             for cand in candidates:
                 cand_added = 0
                 cand_events = 0
@@ -136,7 +166,6 @@ def sync_fixtures(db, league_slugs, season=None):
 
             db_count = db.query(Fixture).filter_by(league_slug=slug).count()
 
-            # Yearly fallback if no events or no fixtures stored
             if events_seen == 0 or db_count == 0:
                 for cand in candidates:
                     if events_seen > 0:

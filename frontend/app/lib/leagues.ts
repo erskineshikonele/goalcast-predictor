@@ -14,6 +14,7 @@ export const LEAGUE_NAMES: Record<string, string> = {
   "uefa.europa.conf": "Conference League",
   "ned.1": "Eredivisie",
   "por.1": "Primeira Liga",
+  "rsa.1": "South Africa PSL",
 };
 
 export const LEAGUE_BADGES: Record<string, string> = {
@@ -24,6 +25,7 @@ export const LEAGUE_BADGES: Record<string, string> = {
   "fra.1": "FR", "fra.2": "FR2",
   "uefa.champions": "CL", "uefa.europa": "EL", "uefa.europa.conf": "ECL",
   "ned.1": "NL", "por.1": "PT",
+  "rsa.1": "ZA",
 };
 
 export const LEAGUE_COUNTRY: Record<string, string> = {
@@ -34,6 +36,7 @@ export const LEAGUE_COUNTRY: Record<string, string> = {
   "fra.1": "France", "fra.2": "France",
   "uefa.champions": "Europe", "uefa.europa": "Europe", "uefa.europa.conf": "Europe",
   "ned.1": "Netherlands", "por.1": "Portugal",
+  "rsa.1": "South Africa",
 };
 
 export const TOP_5 = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
@@ -41,5 +44,3 @@ export const TOP_5 = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
 export const leagueName = (slug: string) => LEAGUE_NAMES[slug] || slug;
 export const leagueBadge = (slug: string) => LEAGUE_BADGES[slug] || "SO";
 export const leagueCountry = (slug: string) => LEAGUE_COUNTRY[slug] || "Other";
-
-

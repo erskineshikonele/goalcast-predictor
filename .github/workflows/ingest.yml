@@ -28,9 +28,10 @@ jobs:
       - name: Run ingestion
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          LEAGUES: eng.1,esp.1,ita.1,ger.1,fra.1,uefa.champions,uefa.europa,uefa.europa.conf,eng.2,esp.2,ita.2,ger.2,fra.2,ned.1,por.1
+          LEAGUES: eng.1,esp.1,ita.1,ger.1,fra.1,uefa.champions,uefa.europa,uefa.europa.conf,eng.2,esp.2,ita.2,ger.2,fra.2,ned.1,por.1,rsa.1
           RHO_INIT: "-0.05"
           XI_DECAY: "0.0018"
           INGEST_DAYS_BACK: "45"
         run: python scripts/ingest.py
+
 

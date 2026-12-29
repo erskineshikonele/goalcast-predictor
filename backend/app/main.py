@@ -1,6 +1,4 @@
-import hashlib
 import json
-import math
 import time
 from datetime import date, datetime, timedelta
 import httpx
@@ -30,6 +28,7 @@ from .auth import (
     decode_access_token,
     send_reset_email,
 )
+from .tables import get_league_table
 
 Base.metadata.create_all(bind=engine)
 
@@ -78,15 +77,14 @@ def _get_optional_user(
     return db.query(User).filter_by(id=int(payload["sub"])).first()
 
 
-# ---------- Odds / EV simulation (Betway-style market baseline) ----------
 def _stable_offset(*parts: str) -> float:
+    import hashlib
     h = hashlib.md5("|".join(parts).encode("utf-8")).hexdigest()
     n = int(h[:8], 16) / 0xFFFFFFFF
-    return (n - 0.5) * 2.0  # -1..1
+    return (n - 0.5) * 2.0
 
 
 def _market_odds_for(match_id: str, p: float, vig: float = 1.055) -> float:
-    # Bookmaker fair-ish price with vig and slight drift so +EV bets exist
     drift = _stable_offset(match_id, str(round(p, 3))) * 0.035
     implied = max(0.02, min(0.96, p * vig + drift))
     return round(1.0 / implied, 2)
@@ -105,7 +103,6 @@ def _enrich_odds(item: dict) -> dict:
     fair_odds = {}
     ev_map = {}
     best = None
-
     for key, label, prob in markets:
         if prob <= 0.01:
             continue
@@ -124,7 +121,6 @@ def _enrich_odds(item: dict) -> dict:
                 "fair_odd": fair,
                 "ev_pct": ev_pct,
             }
-
     item["market_odds"] = market_odds
     item["fair_odds"] = fair_odds
     item["ev"] = ev_map
@@ -132,7 +128,6 @@ def _enrich_odds(item: dict) -> dict:
     return item
 
 
-# ---------- Supersport-style pick settlement ----------
 def _settle_picks(db: Session):
     pending = db.query(UserPick).filter(UserPick.settled == False).all()
     if not pending:
@@ -163,7 +158,7 @@ def _settle_picks(db: Session):
                 ph, pa = -1, -1
             if ph == hg and pa == ag:
                 pts = 3.0
-            elif abs(ph - hg) + abs(pa - ag) <= 2 or (ph == hg and abs(pa - ag) == 1) or (pa == ag and abs(ph - hg) == 1):
+            elif abs(ph - hg) + abs(pa - ag) <= 2:
                 pts = 1.5
             elif pick.pick_value == actual_outcome:
                 pts = 1.0
@@ -187,23 +182,24 @@ def _seed_demo_leaderboard(db: Session):
     ]
     f = db.query(Fixture).filter(Fixture.home_goals.isnot(None)).first()
     for name, pts in demos:
-        db.add(UserPick(
-            user_id=9000 + len(name),
-            user_name=name,
-            fixture_external_id=f.external_id if f else "demo",
-            league_slug=f.league_slug if f else "eng.1",
-            match_date=f.date if f else date.today(),
-            home_team=f.home_team if f else "Home",
-            away_team=f.away_team if f else "Away",
-            pick_type="1X2",
-            pick_value="1",
-            points=pts,
-            settled=True,
-        ))
+        db.add(
+            UserPick(
+                user_id=9000 + len(name),
+                user_name=name,
+                fixture_external_id=f.external_id if f else "demo",
+                league_slug=f.league_slug if f else "eng.1",
+                match_date=f.date if f else date.today(),
+                home_team=f.home_team if f else "Home",
+                away_team=f.away_team if f else "Away",
+                pick_type="1X2",
+                pick_value="1",
+                points=pts,
+                settled=True,
+            )
+        )
     db.commit()
 
 
-# ---------- Auth models & routes ----------
 class RegisterRequest(BaseModel):
     name: str
     email: str
@@ -261,13 +257,11 @@ def auth_register(req: RegisterRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Name is required")
     if db.query(User).filter_by(email=email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
-
     user = User(name=name, email=email, password_hash=hash_password(req.password))
     db.add(user)
     db.commit()
     db.refresh(user)
     token = create_access_token(user.id, user.email)
-    print(f"[auth] registered {email}", flush=True)
     return {"access_token": token, "token_type": "bearer", "user": _public_user(user)}
 
 
@@ -294,7 +288,6 @@ def auth_forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_d
         return generic
     user = db.query(User).filter_by(email=email).first()
     if not user:
-        print(f"[forgot] no user {email}", flush=True)
         return generic
     raw_token, token_hash = generate_reset_token()
     user.reset_token_hash = token_hash
@@ -302,8 +295,7 @@ def auth_forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_d
     db.commit()
     reset_link = f"{FRONTEND_URL.rstrip('/')}/reset-password?token={raw_token}"
     print(f"[forgot] reset link for {email}: {reset_link}", flush=True)
-    sent = send_reset_email(user.email, user.name, reset_link)
-    print(f"[forgot] email sent={sent}", flush=True)
+    send_reset_email(user.email, user.name, reset_link)
     return generic
 
 
@@ -327,7 +319,6 @@ def auth_reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)
     return {"message": "Password updated successfully"}
 
 
-# ---------- Favorites / preferences ----------
 @app.get("/user/preferences")
 def get_preferences(user: User = Depends(_get_current_user), db: Session = Depends(get_db)):
     pref = db.query(UserPreference).filter_by(user_id=user.id).first()
@@ -355,16 +346,17 @@ def update_preferences(
     pref.favorite_leagues = json.dumps(req.favorite_leagues)
     pref.favorite_teams = json.dumps(req.favorite_teams)
     db.commit()
-    return {
-        "favorite_leagues": req.favorite_leagues,
-        "favorite_teams": req.favorite_teams,
-    }
+    return {"favorite_leagues": req.favorite_leagues, "favorite_teams": req.favorite_teams}
 
 
-# ---------- Predictions, EV, Fixtures ----------
 @app.get("/leagues")
 def leagues(db: Session = Depends(get_db)):
     return [{"slug": l.slug, "name": l.name} for l in db.query(League).all()]
+
+
+@app.get("/leagues/{slug}/table")
+def league_table_endpoint(slug: str, db: Session = Depends(get_db)):
+    return get_league_table(db, slug)
 
 
 @app.get("/fixtures")
@@ -477,29 +469,30 @@ def next_fixtures(league: str | None = None, limit: int = 2000, db: Session = De
             "status": f.status,
         }
         if p:
-            item.update({
-                "p_home": p.p_home,
-                "p_draw": p.p_draw,
-                "p_away": p.p_away,
-                "p_over25": p.p_over25,
-                "p_btts": p.p_btts,
-                "top_scores": json.loads(p.top_scores or "[]"),
-            })
+            item.update(
+                {
+                    "p_home": p.p_home,
+                    "p_draw": p.p_draw,
+                    "p_away": p.p_away,
+                    "p_over25": p.p_over25,
+                    "p_btts": p.p_btts,
+                    "top_scores": json.loads(p.top_scores or "[]"),
+                }
+            )
             _enrich_odds(item)
         out.append(item)
     return out
 
 
-# ---------- Live + Live Win Probability ----------
 def _parse_live_minute(clock: str | None, detail: str | None, period: int | None) -> int:
+    import math
     text = f"{clock or ''} {detail or ''}".strip()
     if "HT" in text.upper() or "HALF" in text.upper():
         return 45
     digits = "".join(ch for ch in text if ch.isdigit())
     if digits:
         try:
-            m = int(digits[:2])
-            return max(1, min(95, m))
+            return max(1, min(95, int(digits[:2])))
         except Exception:
             pass
     if period:
@@ -508,7 +501,7 @@ def _parse_live_minute(clock: str | None, detail: str | None, period: int | None
 
 
 def _live_win_probs(hg: int, ag: int, minute: int, p_home: float, p_draw: float, p_away: float):
-    # Convert pre-match 1X2 into approx goal rates, then project remaining minutes
+    import math
     remaining = max(1, 90 - minute + 3)
     total_expected = 2.55 * (remaining / 90.0)
     strength_h = max(0.25, p_home + 0.42 * p_draw)
@@ -519,10 +512,9 @@ def _live_win_probs(hg: int, ag: int, minute: int, p_home: float, p_draw: float,
     def pois(k: int, lam: float) -> float:
         return math.exp(-lam) * (lam ** k) / math.factorial(k)
 
-    max_g = 5
     prob_h = prob_d = prob_a = 0.0
-    for dh in range(max_g + 1):
-        for da in range(max_g + 1):
+    for dh in range(6):
+        for da in range(6):
             pr = pois(dh, lam_h) * pois(da, lam_a)
             fh, fa = hg + dh, ag + da
             if fh > fa:
@@ -567,19 +559,21 @@ def _fetch_live():
                     continue
                 hg = int(home["score"]) if home.get("score") is not None else 0
                 ag = int(away["score"]) if away.get("score") is not None else 0
-                items.append({
-                    "id": str(ev.get("id")),
-                    "league": slug,
-                    "date": ev.get("date"),
-                    "home": (home.get("team") or {}).get("displayName"),
-                    "away": (away.get("team") or {}).get("displayName"),
-                    "home_goals": hg,
-                    "away_goals": ag,
-                    "status": stype.get("name"),
-                    "status_detail": stype.get("shortDetail") or "",
-                    "clock": status.get("displayClock"),
-                    "period": status.get("period"),
-                })
+                items.append(
+                    {
+                        "id": str(ev.get("id")),
+                        "league": slug,
+                        "date": ev.get("date"),
+                        "home": (home.get("team") or {}).get("displayName"),
+                        "away": (away.get("team") or {}).get("displayName"),
+                        "home_goals": hg,
+                        "away_goals": ag,
+                        "status": stype.get("name"),
+                        "status_detail": stype.get("shortDetail") or "",
+                        "clock": status.get("displayClock"),
+                        "period": status.get("period"),
+                    }
+                )
     _live_cache["ts"] = now
     _live_cache["data"] = items
     return items
@@ -592,14 +586,16 @@ def live(db: Session = Depends(get_db)):
         p = db.query(Prediction).filter_by(fixture_external_id=ev["id"]).first()
         if p:
             _enrich_odds(ev)
-            ev.update({
-                "p_home": p.p_home,
-                "p_draw": p.p_draw,
-                "p_away": p.p_away,
-                "p_over25": p.p_over25,
-                "p_btts": p.p_btts,
-                "top_scores": json.loads(p.top_scores or "[]"),
-            })
+            ev.update(
+                {
+                    "p_home": p.p_home,
+                    "p_draw": p.p_draw,
+                    "p_away": p.p_away,
+                    "p_over25": p.p_over25,
+                    "p_btts": p.p_btts,
+                    "top_scores": json.loads(p.top_scores or "[]"),
+                }
+            )
             minute = _parse_live_minute(ev.get("clock"), ev.get("status_detail"), ev.get("period"))
             ev["live_win_prob"] = _live_win_probs(
                 int(ev.get("home_goals") or 0),
@@ -614,12 +610,13 @@ def live(db: Session = Depends(get_db)):
                 int(ev.get("home_goals") or 0),
                 int(ev.get("away_goals") or 0),
                 _parse_live_minute(ev.get("clock"), ev.get("status_detail"), ev.get("period")),
-                0.40, 0.28, 0.32,
+                0.40,
+                0.28,
+                0.32,
             )
     return events
 
 
-# ---------- Lineups + injuries alerts ----------
 @app.get("/lineups/{event_id}")
 def lineups(event_id: str, league: str = "auto", db: Session = Depends(get_db)):
     f = db.query(Fixture).filter_by(external_id=event_id).first()
@@ -690,7 +687,6 @@ def lineups(event_id: str, league: str = "auto", db: Session = Depends(get_db)):
     away = next((s for s in sides if s.get("homeAway") == "away"), None)
     avail = bool(home and away and home["starters"] and away["starters"])
     inj_count = len(injuries_home) + len(injuries_away)
-
     return {
         "available": avail,
         "lineup_status": "Confirmed" if avail else "Expected soon",
@@ -702,7 +698,6 @@ def lineups(event_id: str, league: str = "auto", db: Session = Depends(get_db)):
     }
 
 
-# ---------- Leaderboard & Picks ----------
 @app.post("/picks")
 def create_pick(
     req: CreatePickRequest,
@@ -794,9 +789,9 @@ def leaderboard(period: str = "all", db: Session = Depends(get_db)):
     return {"period": period, "leaders": table[:30]}
 
 
-# ---------- Model Performance / Calibration ----------
 @app.get("/model/performance")
 def model_performance(db: Session = Depends(get_db)):
+    import math
     rows = (
         db.query(Fixture, Prediction)
         .join(Prediction, Prediction.fixture_external_id == Fixture.external_id)
@@ -824,48 +819,50 @@ def model_performance(db: Session = Depends(get_db)):
         pick_idx = max(range(3), key=lambda i: probs[i])
         pick_prob = probs[pick_idx]
         hit = pick_idx == actual
-
         acc_sum += 1.0 if hit else 0.0
         ll = -math.log(max(1e-9, min(1.0, probs[actual])))
         onehot = [1.0 if i == actual else 0.0 for i in range(3)]
         br = sum((probs[i] - onehot[i]) ** 2 for i in range(3))
         ll_sum += ll
         brier_sum += br
-
         for b in buckets:
             if b["lo"] <= pick_prob < b["hi"]:
                 b["sum_p"] += pick_prob
                 b["wins"] += 1 if hit else 0
                 b["count"] += 1
                 break
-
-        lg = by_league.setdefault(f.league_slug, {"league": f.league_slug, "count": 0, "hits": 0, "conf": 0.0, "ll": 0.0})
+        lg = by_league.setdefault(
+            f.league_slug,
+            {"league": f.league_slug, "count": 0, "hits": 0, "conf": 0.0, "ll": 0.0},
+        )
         lg["count"] += 1
         lg["hits"] += 1 if hit else 0
         lg["conf"] += pick_prob
         lg["ll"] += ll
-
-        recent.append({
-            "date": f.date.isoformat(),
-            "home": f.home_team,
-            "away": f.away_team,
-            "score": f"{f.home_goals}-{f.away_goals}",
-            "pick": ["1", "X", "2"][pick_idx],
-            "conf": round(pick_prob, 3),
-            "hit": hit,
-        })
+        recent.append(
+            {
+                "date": f.date.isoformat(),
+                "home": f.home_team,
+                "away": f.away_team,
+                "score": f"{f.home_goals}-{f.away_goals}",
+                "pick": ["1", "X", "2"][pick_idx],
+                "conf": round(pick_prob, 3),
+                "hit": hit,
+            }
+        )
 
     n = len(rows)
     calibration = []
     for b in buckets:
         if b["count"] > 0:
-            calibration.append({
-                "bucket": b["label"],
-                "count": b["count"],
-                "avg_predicted": round(b["sum_p"] / b["count"], 3),
-                "actual_rate": round(b["wins"] / b["count"], 3),
-            })
-
+            calibration.append(
+                {
+                    "bucket": b["label"],
+                    "count": b["count"],
+                    "avg_predicted": round(b["sum_p"] / b["count"], 3),
+                    "actual_rate": round(b["wins"] / b["count"], 3),
+                }
+            )
     league_list = sorted(
         [
             {
@@ -880,7 +877,6 @@ def model_performance(db: Session = Depends(get_db)):
         key=lambda x: x["count"],
         reverse=True,
     )[:15]
-
     recent.sort(key=lambda x: x["date"], reverse=True)
     return {
         "sample_size": n,
@@ -893,13 +889,10 @@ def model_performance(db: Session = Depends(get_db)):
     }
 
 
-# ---------- Notifications + Email Digest ----------
 @app.get("/notifications")
 def get_notifications(user: User = Depends(_get_current_user), db: Session = Depends(get_db)):
     _settle_picks(db)
     items = []
-
-    # 1. High-confidence upcoming picks
     upcoming = (
         db.query(Fixture, Prediction)
         .join(Prediction, Prediction.fixture_external_id == Fixture.external_id)
@@ -911,17 +904,17 @@ def get_notifications(user: User = Depends(_get_current_user), db: Session = Dep
         probs = [("1", p.p_home), ("X", p.p_draw), ("2", p.p_away)]
         label, conf = max(probs, key=lambda x: x[1])
         if conf >= 0.67:
-            items.append({
-                "id": f"hc-{f.external_id}",
-                "kind": "high_confidence",
-                "title": f"High confidence: {f.home_team} vs {f.away_team}",
-                "body": f"Model favors {label} at {round(conf * 100)}% ({f.date.isoformat()}).",
-                "match_id": f.external_id,
-                "league": f.league_slug,
-                "read": False,
-            })
-
-    # 2. Recently settled user picks
+            items.append(
+                {
+                    "id": f"hc-{f.external_id}",
+                    "kind": "high_confidence",
+                    "title": f"High confidence: {f.home_team} vs {f.away_team}",
+                    "body": f"Model favors {label} at {round(conf * 100)}% ({f.date.isoformat()}).",
+                    "match_id": f.external_id,
+                    "league": f.league_slug,
+                    "read": False,
+                }
+            )
     recent_picks = (
         db.query(UserPick)
         .filter(UserPick.user_id == user.id, UserPick.settled == True)
@@ -931,16 +924,17 @@ def get_notifications(user: User = Depends(_get_current_user), db: Session = Dep
     )
     for pk in recent_picks:
         if (pk.points or 0) > 0:
-            items.append({
-                "id": f"pick-{pk.id}",
-                "kind": "result",
-                "title": f"+{pk.points} pts: {pk.home_team} vs {pk.away_team}",
-                "body": f"Your {pk.pick_type} pick ({pk.pick_value}) earned {pk.points} points.",
-                "match_id": pk.fixture_external_id,
-                "league": pk.league_slug,
-                "read": True,
-            })
-
+            items.append(
+                {
+                    "id": f"pick-{pk.id}",
+                    "kind": "result",
+                    "title": f"+{pk.points} pts: {pk.home_team} vs {pk.away_team}",
+                    "body": f"Your {pk.pick_type} pick ({pk.pick_value}) earned {pk.points} points.",
+                    "match_id": pk.fixture_external_id,
+                    "league": pk.league_slug,
+                    "read": True,
+                }
+            )
     return {"count": len(items), "items": items[:25]}
 
 
@@ -961,7 +955,6 @@ def email_digest(req: DigestRequest, user: User = Depends(_get_current_user), db
             best.append((conf, f, p, label))
     best.sort(key=lambda x: x[0], reverse=True)
     best = best[:6]
-
     rows_html = "".join(
         f"<tr><td style='padding:6px 8px'>{f.date.isoformat()}</td><td style='padding:6px 8px'>{f.home_team} vs {f.away_team}</td><td style='padding:6px 8px;color:#14dc4b;font-weight:bold'>{label} ({round(conf * 100)}%)</td></tr>"
         for conf, f, p, label in best
@@ -993,9 +986,127 @@ def email_digest(req: DigestRequest, user: User = Depends(_get_current_user), db
         except Exception:
             sent = False
     else:
-        print(f"[DEV] Digest for {email} with {len(best)} picks", flush=True)
         sent = True
     return {"sent": sent, "to": email, "picks_included": len(best)}
+
+
+def _h2h(db: Session, team_a: str, team_b: str, limit: int = 5):
+    rows = (
+        db.query(Fixture)
+        .filter(
+            Fixture.home_goals.isnot(None),
+            Fixture.away_goals.isnot(None),
+            (
+                ((Fixture.home_team == team_a) & (Fixture.away_team == team_b))
+                | ((Fixture.home_team == team_b) & (Fixture.away_team == team_a))
+            ),
+        )
+        .order_by(Fixture.date.desc())
+        .limit(limit)
+        .all()
+    )
+    a_wins = b_wins = draws = goals = 0
+    matches = []
+    for f in rows:
+        hg, ag = int(f.home_goals or 0), int(f.away_goals or 0)
+        goals += hg + ag
+        a_is_home = f.home_team == team_a
+        a_g = hg if a_is_home else ag
+        b_g = ag if a_is_home else hg
+        if a_g > b_g:
+            a_wins += 1
+        elif a_g == b_g:
+            draws += 1
+        else:
+            b_wins += 1
+        matches.append(
+            {
+                "date": f.date.isoformat(),
+                "home": f.home_team,
+                "away": f.away_team,
+                "score": f"{hg}-{ag}",
+            }
+        )
+    return {
+        "matches": matches,
+        "team_a_wins": a_wins,
+        "team_b_wins": b_wins,
+        "draws": draws,
+        "avg_goals": round(goals / len(rows), 2) if rows else 0,
+    }
+
+
+def _team_form(db: Session, team: str, limit: int = 5):
+    rows = (
+        db.query(Fixture)
+        .filter(
+            Fixture.home_goals.isnot(None),
+            Fixture.away_goals.isnot(None),
+            ((Fixture.home_team == team) | (Fixture.away_team == team)),
+        )
+        .order_by(Fixture.date.desc())
+        .limit(limit)
+        .all()
+    )
+    results = []
+    wins = draws = losses = 0
+    gf = ga = 0
+    for f in rows:
+        is_home = f.home_team == team
+        t_g = f.home_goals if is_home else f.away_goals
+        o_g = f.away_goals if is_home else f.home_goals
+        gf += int(t_g or 0)
+        ga += int(o_g or 0)
+        if (t_g or 0) > (o_g or 0):
+            wins += 1
+            res = "W"
+        elif (t_g or 0) == (o_g or 0):
+            draws += 1
+            res = "D"
+        else:
+            losses += 1
+            res = "L"
+        results.append(
+            {
+                "date": f.date.isoformat(),
+                "opponent": f.away_team if is_home else f.home_team,
+                "home_away": "H" if is_home else "A",
+                "score": f"{f.home_goals}-{f.away_goals}",
+                "result": res,
+                "league": f.league_slug,
+            }
+        )
+    n = len(rows) or 1
+    return {
+        "team": team,
+        "matches": results,
+        "wins": wins,
+        "draws": draws,
+        "losses": losses,
+        "goals_for": gf,
+        "goals_against": ga,
+        "ppg": round((wins * 3 + draws) / n, 2),
+    }
+
+
+@app.get("/match-context/{fixture_id}")
+def match_context(fixture_id: str, db: Session = Depends(get_db)):
+    f = db.query(Fixture).filter_by(external_id=fixture_id).first()
+    if not f:
+        raise HTTPException(status_code=404, detail="Fixture not found")
+    table_data = get_league_table(db, f.league_slug)
+    pos_map = {r["team"]: r for r in table_data.get("table", [])}
+    return {
+        "fixture_id": fixture_id,
+        "league": f.league_slug,
+        "home_team": f.home_team,
+        "away_team": f.away_team,
+        "h2h": _h2h(db, f.home_team, f.away_team, 5),
+        "home_form": _team_form(db, f.home_team, 5),
+        "away_form": _team_form(db, f.away_team, 5),
+        "home_table": pos_map.get(f.home_team),
+        "away_table": pos_map.get(f.away_team),
+    }
 
 
 @app.get("/backtest/latest")
