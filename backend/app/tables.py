@@ -94,8 +94,6 @@ def _fetch_espn_standings(slug: str):
             ga = _num(stat_map.get("pointsAgainst", 0))
             pts = _num(stat_map.get("points", stat_map.get("pts", w * 3 + d)))
             gd = _num(stat_map.get("pointDifferential", gf - ga))
-            rank = _num(stat_map.get("rank", 0))
-
             form_raw = stat_map.get("form_disp") or stat_map.get("form") or ""
             form = "".join([c for c in str(form_raw).upper() if c in "WDL"])[-5:]
 
@@ -110,7 +108,7 @@ def _fetch_espn_standings(slug: str):
                 "ga": ga,
                 "gd": gd,
                 "pts": pts,
-                "rank": rank,
+                "rank": 0,
                 "form": form,
                 "live": False,
                 "live_score": None,
@@ -238,7 +236,6 @@ def _apply_live_overlay(groups, live_events, next_match):
             row["live"] = True
             row["live_score"] = score
             row["live_minute"] = clock
-            # provisional live contribution
             row["played"] += 1
             row["gf"] += gf
             row["ga"] += ga
@@ -255,15 +252,14 @@ def _apply_live_overlay(groups, live_events, next_match):
             row["form"] = row["form"][-5:]
             row["pts"] = row["w"] * 3 + row["d"]
 
-    # ensure points/gd consistent and sort each group
+    # Sort each group by points desc, GD desc, GF desc -> rank 1 at top
     for g in groups:
         for r in g["rows"]:
+            r["gd"] = r["gf"] - r["ga"]
             if not r.get("pts") and (r.get("w") or r.get("d")):
                 r["pts"] = r["w"] * 3 + r["d"]
-            r["gd"] = r["gf"] - r["ga"]
         g["rows"].sort(
             key=lambda r: (
-                -(r.get("rank") if r.get("rank") else 999),
                 -r.get("pts", 0),
                 -r.get("gd", 0),
                 -r.get("gf", 0),
@@ -271,8 +267,7 @@ def _apply_live_overlay(groups, live_events, next_match):
             )
         )
         for idx, r in enumerate(g["rows"], start=1):
-            if not r.get("rank") or r.get("rank", 0) <= 0:
-                r["rank"] = idx
+            r["rank"] = idx
     return groups
 
 
@@ -306,7 +301,6 @@ def get_league_table(db: Session, slug: str):
 
     espn_groups = _fetch_espn_standings(slug)
     if espn_groups:
-        # enrich form/next_match from DB if missing
         for g in espn_groups:
             for r in g["rows"]:
                 if not r.get("form") and r["team"] in completed_stats:

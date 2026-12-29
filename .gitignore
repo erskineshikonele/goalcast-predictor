@@ -12,3 +12,5 @@ frontend/out/
 # OS
 .DS_Store
 Thumbs.db
+
+backend/.env

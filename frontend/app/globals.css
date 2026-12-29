@@ -699,3 +699,35 @@ button{font:inherit;color:inherit}
   color: var(--muted);
   font-weight: 600;
 }
+
+
+/* --- Table zone colours (Flashscore-style) --- */
+.zone-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 8px 16px 4px;
+  font-size: 11px;
+  color: var(--dim);
+}
+.zone-legend .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.dot-uefa { background: #3b9dff; }
+.dot-uel { background: #5ad1ff; }
+.dot-uecl { background: #2dd4bf; }
+.dot-releg { background: #ff0046; }
+
+.board-table tr.zone-uefa td:first-child { border-left: 3px solid #3b9dff; }
+.board-table tr.zone-uel td:first-child { border-left: 3px solid #5ad1ff; }
+.board-table tr.zone-uecl td:first-child { border-left: 3px solid #2dd4bf; }
+.board-table tr.zone-releg td:first-child { border-left: 3px solid #ff0046; }
+.board-table tr.zone-releg { background: rgba(255, 0, 70, 0.05); }
+.board-table tr.zone-uefa { background: rgba(59, 157, 255, 0.04); }
+.board-table tr.zone-uel { background: rgba(90, 209, 255, 0.04); }
+.board-table tr.zone-uecl { background: rgba(45, 212, 191, 0.04); }
+.rank-cell { font-weight: 800; color: var(--text); }
