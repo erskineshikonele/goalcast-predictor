@@ -7,19 +7,27 @@ import DateTabs from "./components/DateTabs";
 import MatchList from "./components/MatchList";
 import ResultsList from "./components/ResultsList";
 import LiveList from "./components/LiveList";
-import NextList from "./components/NextList";
 import Leaderboard from "./components/Leaderboard";
 import ModelPerformance from "./components/ModelPerformance";
+import LeagueTable from "./components/LeagueTable";
+import TopValueStrip from "./components/TopValueStrip";
 import BetSlip from "./components/BetSlip";
 import NotificationsBell from "./components/NotificationsBell";
-import { leagueName } from "./lib/leagues";
+import { leagueName, TOP_5 } from "./lib/leagues";
 import type { SlipLeg } from "./lib/slip";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8765";
-type Mode = "live" | "next" | "predictions" | "value" | "results" | "leaderboard" | "performance";
-const MODES: Mode[] = ["live", "next", "predictions", "value", "results", "leaderboard", "performance"];
+type TopTab = "matches" | "tables" | "leaderboard" | "model";
+const TOP_TABS: TopTab[] = ["matches", "tables", "leaderboard", "model"];
+type MatchSubTab = "live" | "upcoming" | "results";
+type UpcomingFilter = "all" | "predicted" | "value";
 type User = { id?: number; name: string; email: string };
 type AuthPayload = { token: string; user: User };
+
+function csvCell(v: any) {
+  const s = v == null ? "" : String(v);
+  return s.includes(",") || s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s;
+}
 
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
@@ -35,7 +43,10 @@ export default function Home() {
   const [selectedLeague, setSelectedLeague] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [mode, setMode] = useState<Mode>("predictions");
+
+  const [topTab, setTopTab] = useState<TopTab>("matches");
+  const [matchSub, setMatchSub] = useState<MatchSubTab>("upcoming");
+  const [upcomingFilter, setUpcomingFilter] = useState<UpcomingFilter>("predicted");
   const [loading, setLoading] = useState(true);
 
   const [slideDir, setSlideDir] = useState<"left" | "right">("left");
@@ -105,34 +116,43 @@ export default function Home() {
     return () => clearInterval(id);
   }, [user]);
 
-  const switchMode = (nextMode: Mode) => {
-    if (nextMode === mode) return;
-    const dir = MODES.indexOf(nextMode) >= MODES.indexOf(mode) ? "left" : "right";
+  const switchTopTab = (nextTab: TopTab) => {
+    if (nextTab === topTab) return;
+    const dir = TOP_TABS.indexOf(nextTab) >= TOP_TABS.indexOf(topTab) ? "left" : "right";
     setSlideDir(dir);
     setSlideKey((k) => k + 1);
-    setMode(nextMode);
-    setSelectedDate(null);
+    setTopTab(nextTab);
   };
 
-  const stepMode = (delta: number) => {
-    const idx = MODES.indexOf(mode);
-    const nextIdx = Math.max(0, Math.min(MODES.length - 1, idx + delta));
-    if (nextIdx !== idx) switchMode(MODES[nextIdx]);
+  const stepTopTab = (delta: number) => {
+    const idx = TOP_TABS.indexOf(topTab);
+    const nextIdx = Math.max(0, Math.min(TOP_TABS.length - 1, idx + delta));
+    if (nextIdx !== idx) switchTopTab(TOP_TABS[nextIdx]);
+  };
+
+  const switchMatchSub = (nextSub: MatchSubTab) => {
+    if (nextSub === matchSub) return;
+    const order: MatchSubTab[] = ["live", "upcoming", "results"];
+    const dir: "left" | "right" = order.indexOf(nextSub) >= order.indexOf(matchSub) ? "left" : "right";
+    setSlideDir(dir);
+    setSlideKey((k) => k + 1);
+    setMatchSub(nextSub);
+    setSelectedDate(null);
   };
 
   const toggleFavLeague = (slug: string) => {
     setFavLeagues((prev) => {
-      const next = prev.includes(slug) ? prev.filter((x) => x !== slug) : [...prev, slug];
-      localStorage.setItem("goalcast_fav_leagues", JSON.stringify(next));
-      return next;
+      const nxt = prev.includes(slug) ? prev.filter((x) => x !== slug) : [...prev, slug];
+      localStorage.setItem("goalcast_fav_leagues", JSON.stringify(nxt));
+      return nxt;
     });
   };
 
   const toggleFavTeam = (team: string) => {
     setFavTeams((prev) => {
-      const next = prev.includes(team) ? prev.filter((x) => x !== team) : [...prev, team];
-      localStorage.setItem("goalcast_fav_teams", JSON.stringify(next));
-      return next;
+      const nxt = prev.includes(team) ? prev.filter((x) => x !== team) : [...prev, team];
+      localStorage.setItem("goalcast_fav_teams", JSON.stringify(nxt));
+      return nxt;
     });
   };
 
@@ -151,7 +171,11 @@ export default function Home() {
     let ok = 0;
     for (const leg of slipLegs) {
       const pickType =
-        leg.market === "home" || leg.market === "draw" || leg.market === "away" ? "1X2" : leg.market === "over25" ? "OVER25" : "BTTS";
+        leg.market === "home" || leg.market === "draw" || leg.market === "away"
+          ? "1X2"
+          : leg.market === "over25"
+          ? "OVER25"
+          : "BTTS";
       const pickVal =
         leg.market === "home" ? "1" : leg.market === "away" ? "2" : leg.market === "draw" ? "X" : "YES";
       try {
@@ -172,24 +196,29 @@ export default function Home() {
     if (ok > 0) setSlipLegs([]);
   };
 
-  const source = useMemo(() => {
-    if (mode === "live") return live;
-    if (mode === "next") return next;
-    if (mode === "results") return results;
-    if (mode === "value") return predictions.filter((p) => (p.best_value?.ev_pct || 0) >= 2);
-    return predictions;
-  }, [mode, live, next, results, predictions]);
+  const valuePredictions = useMemo(
+    () => predictions.filter((p) => (p.best_value?.ev_pct || 0) >= 2),
+    [predictions]
+  );
+
+  const matchSource = useMemo(() => {
+    if (matchSub === "live") return live;
+    if (matchSub === "results") return results;
+    if (upcomingFilter === "predicted") return predictions;
+    if (upcomingFilter === "value") return valuePredictions;
+    return next;
+  }, [matchSub, upcomingFilter, live, results, predictions, valuePredictions, next]);
 
   const leagueCounts = useMemo(() => {
     const m: Record<string, number> = {};
     allLeagues.forEach((l) => { m[l.slug] = 0; });
-    source.forEach((p: any) => { m[p.league] = (m[p.league] || 0) + 1; });
+    matchSource.forEach((p: any) => { m[p.league] = (m[p.league] || 0) + 1; });
     return m;
-  }, [source, allLeagues]);
+  }, [matchSource, allLeagues]);
 
   const leagueFiltered = useMemo(() => {
-    return source.filter((p: any) => !selectedLeague || p.league === selectedLeague);
-  }, [source, selectedLeague]);
+    return matchSource.filter((p: any) => !selectedLeague || p.league === selectedLeague);
+  }, [matchSource, selectedLeague]);
 
   const dates = useMemo(() => {
     const s = new Set<string>();
@@ -214,15 +243,38 @@ export default function Home() {
     });
   }, [leagueFiltered, selectedDate, search]);
 
-  const counts: Record<string, number> = {
-    live: live.length,
-    next: next.length,
-    predictions: predictions.length,
-    value: predictions.filter((p) => (p.best_value?.ev_pct || 0) >= 2).length,
-    results: results.length,
-    leaderboard: 0,
-    performance: 0,
+  const exportCsv = () => {
+    if (matchSub === "results") {
+      const header = ["Date", "League", "Home", "Away", "HomeGoals", "AwayGoals"];
+      const lines = [header.join(",")];
+      filtered.forEach((r: any) => {
+        lines.push([r.date, r.league, r.home, r.away, r.home_goals, r.away_goals].map(csvCell).join(","));
+      });
+      downloadCsv(lines.join("\n"), "goalcast-results.csv");
+    } else {
+      const header = ["Date", "Kickoff", "League", "Home", "Away", "P_HOME", "P_DRAW", "P_AWAY", "P_OVER25", "P_BTTS", "BestPick", "EV"];
+      const lines = [header.join(",")];
+      filtered.forEach((r: any) => {
+        lines.push([
+          r.date, r.kickoff || "", r.league, r.home, r.away,
+          r.p_home ?? "", r.p_draw ?? "", r.p_away ?? "", r.p_over25 ?? "", r.p_btts ?? "",
+          r.best_value ? r.best_value.label : "",
+          r.best_value ? r.best_value.ev_pct : "",
+        ].map(csvCell).join(","));
+      });
+      downloadCsv(lines.join("\n"), `goalcast-${matchSub}-${upcomingFilter}.csv`);
+    }
   };
+
+  function downloadCsv(text: string, filename: string) {
+    const blob = new Blob([text], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   if (!authChecked) {
     return (
@@ -235,8 +287,8 @@ export default function Home() {
 
   if (!user) return <LoginScreen onLogin={handleLogin} />;
 
+  const tableLeague = selectedLeague || "eng.1";
   const leagueLabel = selectedLeague ? leagueName(selectedLeague) : "All leagues";
-  const showFilters = ["live", "next", "predictions", "value", "results"].includes(mode);
 
   return (
     <div className="app-shell">
@@ -271,18 +323,21 @@ export default function Home() {
 
       <div className="subbar">
         <div className="subbar-label">SOCCER</div>
-        <button className="slide-arrow" onClick={() => stepMode(-1)}>&lt;</button>
-        {MODES.map((m) => (
-          <button
-            key={m}
-            className={`sub-tab ${mode === m ? "active" : ""}`}
-            onClick={() => switchMode(m)}
-          >
-            {m === "value" ? "Value +EV" : m === "leaderboard" ? "Leaderboard" : m === "performance" ? "Model Perf" : m.charAt(0).toUpperCase() + m.slice(1)}
-            {showFilters && counts[m] !== undefined ? <span className="cnt">{counts[m]}</span> : null}
-          </button>
-        ))}
-        <button className="slide-arrow" onClick={() => stepMode(1)}>&gt;</button>
+        <button className="slide-arrow" onClick={() => stepTopTab(-1)}>&lt;</button>
+        <button className={`sub-tab ${topTab === "matches" ? "active" : ""}`} onClick={() => switchTopTab("matches")}>
+          Matches
+          {live.length > 0 && <span className="cnt live-cnt">{live.length}</span>}
+        </button>
+        <button className={`sub-tab ${topTab === "tables" ? "active" : ""}`} onClick={() => switchTopTab("tables")}>
+          Tables
+        </button>
+        <button className={`sub-tab ${topTab === "leaderboard" ? "active" : ""}`} onClick={() => switchTopTab("leaderboard")}>
+          Leaderboard
+        </button>
+        <button className={`sub-tab ${topTab === "model" ? "active" : ""}`} onClick={() => switchTopTab("model")}>
+          Model
+        </button>
+        <button className="slide-arrow" onClick={() => stepTopTab(1)}>&gt;</button>
       </div>
 
       <div className="body">
@@ -296,43 +351,113 @@ export default function Home() {
           onToggleFavoriteTeam={toggleFavTeam}
         />
         <main
-          className={`main ${mode === "live" ? "live-mode" : ""}`}
+          className={`main ${topTab === "matches" && matchSub === "live" ? "live-mode" : ""}`}
           onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
           onTouchEnd={(e) => {
             if (touchStartX.current == null) return;
             const diff = touchStartX.current - e.changedTouches[0].clientX;
-            if (Math.abs(diff) > 60) stepMode(diff > 0 ? 1 : -1);
+            if (Math.abs(diff) > 60) stepTopTab(diff > 0 ? 1 : -1);
             touchStartX.current = null;
           }}
         >
-          {showFilters && (
-            <div className="league-summary">
-              <span className="league-summary-name">{leagueLabel}</span>
-              <span className="league-summary-count">{leagueFiltered.length} games</span>
+          {topTab === "matches" && (
+            <>
+              <div className="match-subbar">
+                <button
+                  className={`sub-pill ${matchSub === "live" ? "active" : ""}`}
+                  onClick={() => switchMatchSub("live")}
+                >
+                  Live <span className="cnt">{live.length}</span>
+                </button>
+                <button
+                  className={`sub-pill ${matchSub === "upcoming" ? "active" : ""}`}
+                  onClick={() => switchMatchSub("upcoming")}
+                >
+                  Upcoming <span className="cnt">{next.length}</span>
+                </button>
+                <button
+                  className={`sub-pill ${matchSub === "results" ? "active" : ""}`}
+                  onClick={() => switchMatchSub("results")}
+                >
+                  Results <span className="cnt">{results.length}</span>
+                </button>
+
+                <div className="league-summary-inline">
+                  <span className="league-summary-name">{leagueLabel}</span>
+                  <span className="league-summary-count">{leagueFiltered.length} games</span>
+                  <button className="mini-add" onClick={exportCsv}>Export CSV</button>
+                </div>
+              </div>
+
+              {matchSub === "upcoming" && (
+                <div className="upcoming-filters">
+                  <button
+                    className={`filter-pill ${upcomingFilter === "all" ? "active" : ""}`}
+                    onClick={() => setUpcomingFilter("all")}
+                  >
+                    All fixtures ({next.length})
+                  </button>
+                  <button
+                    className={`filter-pill ${upcomingFilter === "predicted" ? "active" : ""}`}
+                    onClick={() => setUpcomingFilter("predicted")}
+                  >
+                    Predicted ({predictions.length})
+                  </button>
+                  <button
+                    className={`filter-pill ${upcomingFilter === "value" ? "active" : ""}`}
+                    onClick={() => setUpcomingFilter("value")}
+                  >
+                    +EV Value ({valuePredictions.length})
+                  </button>
+                </div>
+              )}
+
+              {matchSub !== "live" && (
+                <DateTabs dates={dates} selected={selectedDate} onSelect={setSelectedDate} />
+              )}
+            </>
+          )}
+
+          {topTab === "tables" && (
+            <div className="league-quick-pills">
+              <span className="stat-label">League:</span>
+              {TOP_5.map((slug) => (
+                <button
+                  key={slug}
+                  className={`filter-pill ${tableLeague === slug ? "active" : ""}`}
+                  onClick={() => setSelectedLeague(slug)}
+                >
+                  {leagueName(slug)}
+                </button>
+              ))}
+              {selectedLeague && !TOP_5.includes(selectedLeague) && (
+                <button className="filter-pill active">{leagueName(selectedLeague)}</button>
+              )}
             </div>
           )}
 
-          {showFilters && mode !== "live" && (
-            <DateTabs dates={dates} selected={selectedDate} onSelect={setSelectedDate} />
-          )}
-
-          <div key={`${mode}-${slideKey}`} className={`slide-pane slide-${slideDir}`}>
-            {mode === "leaderboard" ? (
+          <div key={`${topTab}-${matchSub}-${upcomingFilter}-${slideKey}`} className={`slide-pane slide-${slideDir}`}>
+            {topTab === "leaderboard" ? (
               <Leaderboard token={token} />
-            ) : mode === "performance" ? (
+            ) : topTab === "model" ? (
               <ModelPerformance />
+            ) : topTab === "tables" ? (
+              <LeagueTable slug={tableLeague} />
             ) : loading ? (
               <div className="empty">Loading...</div>
-            ) : mode === "live" ? (
+            ) : matchSub === "live" ? (
               <LiveList matches={filtered} />
-            ) : mode === "next" ? (
-              <NextList matches={filtered} />
-            ) : mode === "predictions" || mode === "value" ? (
-              filtered.length === 0 ? (
-                <div className="empty">No matches match this filter.</div>
-              ) : (
-                <MatchList predictions={filtered} token={token} onAddLeg={addLeg} />
-              )
+            ) : matchSub === "upcoming" ? (
+              <>
+                {upcomingFilter === "value" && (
+                  <TopValueStrip predictions={filtered} onAddLeg={addLeg} />
+                )}
+                {filtered.length === 0 ? (
+                  <div className="empty">No matches match this filter.</div>
+                ) : (
+                  <MatchList predictions={filtered} token={token} onAddLeg={addLeg} />
+                )}
+              </>
             ) : filtered.length === 0 ? (
               <div className="empty">No results match this filter.</div>
             ) : (
@@ -353,3 +478,4 @@ export default function Home() {
     </div>
   );
 }
+
