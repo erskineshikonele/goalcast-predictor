@@ -2,27 +2,35 @@
 import { useState, type FormEvent } from "react";
 import Logo from "./Logo";
 
+const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8765";
+
+type AuthUser = { id?: number; name: string; email: string };
+type AuthPayload = { token: string; user: AuthUser };
+
 export default function LoginScreen({
   onLogin,
 }: {
-  onLogin: (user: { name: string; email: string }) => void;
+  onLogin: (payload: AuthPayload) => void;
 }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
+    setInfo("");
 
     if (!email.includes("@")) {
       setError("Enter a valid email address.");
       return;
     }
-    if (password.length < 4) {
-      setError("Password must be at least 4 characters.");
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
       return;
     }
     if (mode === "register" && !name.trim()) {
@@ -30,14 +38,61 @@ export default function LoginScreen({
       return;
     }
 
-    const displayName =
-      mode === "register" ? name.trim() : email.split("@")[0];
+    setBusy(true);
+    try {
+      const endpoint = mode === "register" ? "/auth/register" : "/auth/login";
+      const body =
+        mode === "register"
+          ? { name: name.trim(), email: email.trim(), password }
+          : { email: email.trim(), password };
 
-    onLogin({ name: displayName, email: email.trim().toLowerCase() });
+      const res = await fetch(`${API}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.detail || "Authentication failed.");
+        return;
+      }
+      onLogin({ token: data.access_token, user: data.user });
+    } catch {
+      setError("Could not reach the server. Try again in a moment.");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const demo = () => {
-    onLogin({ name: "Demo Analyst", email: "demo@goalcast.app" });
+  const submitForgot = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setInfo("");
+    if (!email.includes("@")) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch(`${API}/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.detail || "Could not send reset email.");
+        return;
+      }
+      setInfo(
+        data.message ||
+          "If that email exists, a password reset link has been sent. Check your inbox."
+      );
+    } catch {
+      setError("Could not reach the server. Try again in a moment.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -81,6 +136,7 @@ export default function LoginScreen({
                 onClick={() => {
                   setMode("login");
                   setError("");
+                  setInfo("");
                 }}
               >
                 Sign in
@@ -93,74 +149,134 @@ export default function LoginScreen({
                 onClick={() => {
                   setMode("register");
                   setError("");
+                  setInfo("");
                 }}
               >
                 Create account
               </button>
             </div>
 
-            <h2>{mode === "login" ? "Welcome back" : "Join GoalCast"}</h2>
+            <h2>
+              {mode === "login"
+                ? "Welcome back"
+                : mode === "register"
+                ? "Join GoalCast"
+                : "Reset password"}
+            </h2>
             <p className="login-sub">
               {mode === "login"
                 ? "Sign in to see today's predictions."
-                : "Create a local account to personalise your view."}
+                : mode === "register"
+                ? "Create an account to access GoalCast."
+                : "Enter your email and we will send you a reset link."}
             </p>
           </div>
 
-          <form onSubmit={submit} className="login-form">
-            {mode === "register" && (
+          {mode === "forgot" ? (
+            <form onSubmit={submitForgot} className="login-form">
               <label className="field">
-                <span>Name</span>
+                <span>Email</span>
                 <input
                   className="input"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Your name"
-                  autoComplete="name"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
                 />
               </label>
-            )}
 
-            <label className="field">
-              <span>Email</span>
-              <input
-                className="input"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-              />
-            </label>
+              {error && <div className="login-error">{error}</div>}
+              {info && <div className="login-info">{info}</div>}
 
-            <label className="field">
-              <span>Password</span>
-              <input
-                className="input"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="********"
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
-                }
-              />
-            </label>
+              <button className="btn-primary" type="submit" disabled={busy}>
+                {busy ? "Sending..." : "Send reset link"}
+              </button>
 
-            {error && <div className="login-error">{error}</div>}
+              <button
+                className="btn-ghost"
+                type="button"
+                onClick={() => {
+                  setMode("login");
+                  setError("");
+                  setInfo("");
+                }}
+              >
+                Back to sign in
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={submit} className="login-form">
+              {mode === "register" && (
+                <label className="field">
+                  <span>Name</span>
+                  <input
+                    className="input"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your name"
+                    autoComplete="name"
+                  />
+                </label>
+              )}
 
-            <button className="btn-primary" type="submit">
-              {mode === "login" ? "Sign in" : "Create account"}
-            </button>
+              <label className="field">
+                <span>Email</span>
+                <input
+                  className="input"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                />
+              </label>
 
-            <button className="btn-ghost" type="button" onClick={demo}>
-              Continue with demo account
-            </button>
+              <label className="field">
+                <span>Password</span>
+                <input
+                  className="input"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="********"
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                />
+              </label>
 
-            <div className="login-foot">
-              Demo authentication - this account stays in your browser only.
-            </div>
-          </form>
+              {mode === "login" && (
+                <div className="forgot-row">
+                  <button
+                    type="button"
+                    className="forgot-link"
+                    onClick={() => {
+                      setMode("forgot");
+                      setError("");
+                      setInfo("");
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
+
+              {error && <div className="login-error">{error}</div>}
+
+              <button className="btn-primary" type="submit" disabled={busy}>
+                {busy
+                  ? "Please wait..."
+                  : mode === "login"
+                  ? "Sign in"
+                  : "Create account"}
+              </button>
+            </form>
+          )}
+
+          <div className="login-foot">
+            Passwords are securely hashed with bcrypt and never stored in plain text.
+          </div>
         </section>
       </div>
     </div>

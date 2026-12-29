@@ -12,7 +12,8 @@ import { leagueName } from "./lib/leagues";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8765";
 type Mode = "live" | "next" | "predictions" | "results";
-type User = { name: string; email: string };
+type User = { id?: number; name: string; email: string };
+type AuthPayload = { token: string; user: User };
 
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
@@ -31,19 +32,24 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("goalcast_user");
-      if (raw) setUser(JSON.parse(raw));
-    } catch {}
+    const savedUser = localStorage.getItem("goalcast_user");
+    const savedToken = localStorage.getItem("goalcast_token");
+    if (savedUser && savedToken) {
+      try {
+        setUser(JSON.parse(savedUser));
+      } catch {}
+    }
     setAuthChecked(true);
   }, []);
 
-  const handleLogin = (u: User) => {
-    localStorage.setItem("goalcast_user", JSON.stringify(u));
-    setUser(u);
+  const handleLogin = (payload: AuthPayload) => {
+    localStorage.setItem("goalcast_token", payload.token);
+    localStorage.setItem("goalcast_user", JSON.stringify(payload.user));
+    setUser(payload.user);
   };
 
   const handleLogout = () => {
+    localStorage.removeItem("goalcast_token");
     localStorage.removeItem("goalcast_user");
     setUser(null);
   };

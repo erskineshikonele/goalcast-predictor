@@ -300,3 +300,31 @@ button{font:inherit;color:inherit}
   .fs-shirt{width:22px;height:22px;font-size:9px}
   .fs-name{font-size:7.5px;max-width:46px}
 }
+
+
+.forgot-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -6px;
+}
+.forgot-link {
+  background: transparent;
+  border: none;
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.forgot-link:hover {
+  color: var(--green);
+}
+.login-info {
+  background: rgba(20, 220, 75, 0.1);
+  border: 1px solid rgba(20, 220, 75, 0.35);
+  color: #9af5b6;
+  border-radius: 6px;
+  padding: 9px 11px;
+  font-size: 12px;
+  font-weight: 600;
+}

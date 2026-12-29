@@ -43,3 +43,13 @@ class BacktestResult(Base):
     accuracy = Column(Float)
     n_matches = Column(Integer)
     created_at = Column(DateTime, server_default=func.now())
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    name = Column(String, nullable=False)
+    email = Column(String, unique=True, index=True, nullable=False)
+    password_hash = Column(String, nullable=False)
+    reset_token_hash = Column(String, nullable=True, index=True)
+    reset_token_expires = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, server_default=func.now())
