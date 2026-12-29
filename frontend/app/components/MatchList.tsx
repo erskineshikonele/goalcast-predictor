@@ -28,7 +28,11 @@ export default function MatchList({
             <span className="league-count">{matches.length} games</span>
           </div>
           {[...matches]
-            .sort((a, b) => (a.date || "").localeCompare(b.date || "") || a.id.localeCompare(b.id))
+            .sort(
+              (a, b) =>
+                (a.kickoff || a.date || "").localeCompare(b.kickoff || b.date || "") ||
+                a.id.localeCompare(b.id)
+            )
             .map((m) => (
               <MatchRow key={m.id} match={m} token={token} onAddLeg={onAddLeg} />
             ))}

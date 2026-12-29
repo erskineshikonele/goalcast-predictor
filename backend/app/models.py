@@ -1,12 +1,14 @@
-from sqlalchemy import Column, Integer, String, Date, Float, DateTime, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Date, Float, DateTime, Boolean, Text, UniqueConstraint
 from sqlalchemy.sql import func
 from .db import Base
+
 
 class League(Base):
     __tablename__ = "leagues"
     id = Column(Integer, primary_key=True)
     slug = Column(String, unique=True, index=True)
     name = Column(String)
+
 
 class Fixture(Base):
     __tablename__ = "fixtures"
@@ -21,6 +23,7 @@ class Fixture(Base):
     away_goals = Column(Integer, nullable=True)
     status = Column(String, default="scheduled")
 
+
 class Prediction(Base):
     __tablename__ = "predictions"
     id = Column(Integer, primary_key=True)
@@ -34,6 +37,7 @@ class Prediction(Base):
     created_at = Column(DateTime, server_default=func.now())
     __table_args__ = (UniqueConstraint("fixture_external_id", name="uq_pred_fixture"),)
 
+
 class BacktestResult(Base):
     __tablename__ = "backtest_results"
     id = Column(Integer, primary_key=True)
@@ -44,6 +48,7 @@ class BacktestResult(Base):
     n_matches = Column(Integer)
     created_at = Column(DateTime, server_default=func.now())
 
+
 class User(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True)
@@ -52,4 +57,42 @@ class User(Base):
     password_hash = Column(String, nullable=False)
     reset_token_hash = Column(String, nullable=True, index=True)
     reset_token_expires = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, server_default=func.now())
+
+
+class UserPreference(Base):
+    __tablename__ = "user_preferences"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, unique=True, index=True, nullable=False)
+    favorite_leagues = Column(Text, default="[]")
+    favorite_teams = Column(Text, default="[]")
+
+
+class UserPick(Base):
+    __tablename__ = "user_picks"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, index=True, nullable=False)
+    user_name = Column(String, nullable=False)
+    fixture_external_id = Column(String, index=True)
+    league_slug = Column(String, index=True)
+    match_date = Column(Date, index=True)
+    home_team = Column(String)
+    away_team = Column(String)
+    pick_type = Column(String)      # 1X2 | SCORE | BTTS | OVER25
+    pick_value = Column(String)     # 1 | X | 2 | 2-1 | YES | NO
+    points = Column(Float, default=0.0)
+    settled = Column(Boolean, default=False)
+    created_at = Column(DateTime, server_default=func.now())
+
+
+class NotificationItem(Base):
+    __tablename__ = "notifications"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, index=True, nullable=False)
+    kind = Column(String)           # high_confidence | lineup | result | kickoff
+    title = Column(String)
+    body = Column(Text)
+    match_id = Column(String, nullable=True)
+    league_slug = Column(String, nullable=True)
+    read = Column(Boolean, default=False)
     created_at = Column(DateTime, server_default=func.now())

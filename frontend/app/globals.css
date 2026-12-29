@@ -537,3 +537,89 @@ button{font:inherit;color:inherit}
 .star-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 12px; }
 .star-btn.on { color: var(--green); }
 .fav-static { cursor: default; }
+
+
+/* --- Grouped navigation sub-tabs & filter pills --- */
+.match-subbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: #0a1a21;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.sub-pill {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--dim);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.sub-pill:hover { color: var(--text); border-color: var(--muted); }
+.sub-pill.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #001e28;
+}
+.sub-pill.active .cnt { color: #001e28; background: rgba(0,0,0,.15); }
+.league-summary-inline {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+.upcoming-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: #08151b;
+  border-bottom: 1px solid var(--line2);
+  flex-wrap: wrap;
+}
+.filter-pill {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--dim);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.filter-pill:hover { color: #fff; border-color: var(--muted); }
+.filter-pill.active {
+  background: var(--green-soft);
+  border-color: rgba(20, 220, 75, .5);
+  color: var(--green);
+}
+.league-quick-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line2);
+  background: #09181f;
+  flex-wrap: wrap;
+}
+.live-cnt {
+  background: var(--green);
+  color: #001e28;
+}
+.match-time small.cd {
+  display: block;
+  font-size: 9px;
+  color: var(--green);
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .league-summary-inline { margin-left: 0; width: 100%; justify-content: space-between; }
+}
