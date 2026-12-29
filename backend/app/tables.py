@@ -73,9 +73,13 @@ def _fetch_espn_standings(slug: str):
     def parse_entries(entries, group_name=None):
         rows = []
         for entry in entries or []:
-            team = (entry.get("team") or {}).get("displayName") or (entry.get("team") or {}).get("name")
+            team_obj = entry.get("team") or {}
+            team = team_obj.get("displayName") or team_obj.get("name")
             if not team:
                 continue
+            logos = team_obj.get("logos") or []
+            logo = logos[0].get("href") if logos else None
+
             stat_map = {}
             for st in entry.get("stats") or []:
                 name = st.get("name")
@@ -99,6 +103,7 @@ def _fetch_espn_standings(slug: str):
 
             rows.append({
                 "team": team,
+                "logo": logo,
                 "group": group_name,
                 "played": played,
                 "w": w,
@@ -209,6 +214,7 @@ def _apply_live_overlay(groups, live_events, next_match):
             if key not in rows_by_team:
                 new_row = {
                     "team": team,
+                    "logo": None,
                     "group": default_group,
                     "played": 0,
                     "w": 0,
@@ -252,7 +258,7 @@ def _apply_live_overlay(groups, live_events, next_match):
             row["form"] = row["form"][-5:]
             row["pts"] = row["w"] * 3 + row["d"]
 
-    # Sort each group by points desc, GD desc, GF desc -> rank 1 at top
+    # Sort descending by points -> rank 1 at the top
     for g in groups:
         for r in g["rows"]:
             r["gd"] = r["gf"] - r["ga"]
@@ -276,6 +282,7 @@ def _db_only_groups(completed_stats, next_match):
     for s in completed_stats.values():
         rows.append({
             "team": s["team"],
+            "logo": None,
             "group": None,
             "played": s["played"],
             "w": s["w"],

@@ -21,7 +21,7 @@ LEAGUE_NAMES = {
     "uefa.europa.conf": "Conference League",
     "ned.1": "Eredivisie",
     "por.1": "Primeira Liga",
-    "rsa.1": "South Africa Premier Division",
+    "rsa.1": "Betway Premiership",
 }
 
 SLUG_CANDIDATES = {
@@ -44,8 +44,13 @@ def _months_between(start, end):
 
 def sync_leagues(db, leagues):
     for slug in leagues:
-        if not db.query(League).filter_by(slug=slug).first():
-            db.add(League(slug=slug, name=LEAGUE_NAMES.get(slug, slug)))
+        name = LEAGUE_NAMES.get(slug, slug)
+        existing = db.query(League).filter_by(slug=slug).first()
+        if existing:
+            if existing.name != name:
+                existing.name = name
+        else:
+            db.add(League(slug=slug, name=name))
     db.commit()
 
 

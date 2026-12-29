@@ -1,5 +1,6 @@
 "use client";
-import { leagueName, leagueBadge, leagueCountry, TOP_5 } from "../lib/leagues";
+import { leagueName, leagueCountry, TOP_5, PINNED } from "../lib/leagues";
+import LeagueLogo from "./LeagueLogo";
 
 export default function Sidebar({
   leagues,
@@ -19,7 +20,9 @@ export default function Sidebar({
   onToggleFavoriteTeam?: (team: string) => void;
 }) {
   const total = Object.values(leagues).reduce((a, b) => a + b, 0);
-  const others = Object.keys(leagues).filter((s) => !TOP_5.includes(s) && !favoriteLeagues.includes(s));
+  const others = Object.keys(leagues).filter(
+    (s) => !TOP_5.includes(s) && !PINNED.includes(s) && !favoriteLeagues.includes(s)
+  );
   const grouped: Record<string, string[]> = {};
   others.forEach((s) => {
     const c = leagueCountry(s);
@@ -51,10 +54,10 @@ export default function Sidebar({
         <span className="side-count">{total}</span>
       </button>
 
-      <div className="sidebar-title">Top 5 Leagues</div>
-      {TOP_5.map((slug) => (
+      {PINNED.length > 0 && <div className="sidebar-title">Featured</div>}
+      {PINNED.map((slug) => (
         <button key={slug} className={`side-item ${selected === slug ? "active" : ""}`} onClick={() => onSelect(slug)}>
-          <span className="side-badge">{leagueBadge(slug)}</span>
+          <LeagueLogo slug={slug} />
           <span className="side-name">{leagueName(slug)}</span>
           <span className="side-count">{leagues[slug] || 0}</span>
           {onToggleFavoriteLeague && (
@@ -68,12 +71,29 @@ export default function Sidebar({
         </button>
       ))}
 
-      {favoriteLeagues.filter((s) => !TOP_5.includes(s)).length > 0 && (
+      <div className="sidebar-title">Top 5 Leagues</div>
+      {TOP_5.map((slug) => (
+        <button key={slug} className={`side-item ${selected === slug ? "active" : ""}`} onClick={() => onSelect(slug)}>
+          <LeagueLogo slug={slug} />
+          <span className="side-name">{leagueName(slug)}</span>
+          <span className="side-count">{leagues[slug] || 0}</span>
+          {onToggleFavoriteLeague && (
+            <span
+              className={`star-btn ${favoriteLeagues.includes(slug) ? "on" : ""}`}
+              onClick={(e) => { e.stopPropagation(); onToggleFavoriteLeague(slug); }}
+            >
+              ?
+            </span>
+          )}
+        </button>
+      ))}
+
+      {favoriteLeagues.filter((s) => !TOP_5.includes(s) && !PINNED.includes(s)).length > 0 && (
         <>
           <div className="sidebar-title">Pinned Leagues</div>
-          {favoriteLeagues.filter((s) => !TOP_5.includes(s)).map((slug) => (
+          {favoriteLeagues.filter((s) => !TOP_5.includes(s) && !PINNED.includes(s)).map((slug) => (
             <button key={slug} className={`side-item ${selected === slug ? "active" : ""}`} onClick={() => onSelect(slug)}>
-              <span className="side-badge">{leagueBadge(slug)}</span>
+              <LeagueLogo slug={slug} />
               <span className="side-name">{leagueName(slug)}</span>
               <span className="side-count">{leagues[slug] || 0}</span>
             </button>
@@ -87,7 +107,7 @@ export default function Sidebar({
           <div className="side-country">{c}</div>
           {grouped[c].sort().map((slug) => (
             <button key={slug} className={`side-item ${selected === slug ? "active" : ""}`} onClick={() => onSelect(slug)}>
-              <span className="side-badge">{leagueBadge(slug)}</span>
+              <LeagueLogo slug={slug} />
               <span className="side-name">{leagueName(slug)}</span>
               <span className="side-count">{leagues[slug] || 0}</span>
             </button>

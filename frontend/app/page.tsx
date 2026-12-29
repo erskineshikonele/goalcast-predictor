@@ -470,19 +470,16 @@ export default function Home() {
                   {leagueName(slug)}
                 </button>
               ))}
-              <button
-                className={`filter-pill ${tableLeague === "uefa.champions" ? "active" : ""}`}
-                onClick={() => setSelectedLeague("uefa.champions")}
-              >
-                Champions League
-              </button>
-              <button
-                className={`filter-pill ${tableLeague === "rsa.1" ? "active" : ""}`}
-                onClick={() => setSelectedLeague("rsa.1")}
-              >
-                South Africa PSL
-              </button>
-              {selectedLeague && !TOP_5.includes(selectedLeague) && selectedLeague !== "uefa.champions" && selectedLeague !== "rsa.1" && (
+              {(["uefa.champions", "uefa.europa", "uefa.europa.conf", "rsa.1"] as const).map((slug) => (
+                <button
+                  key={slug}
+                  className={`filter-pill ${tableLeague === slug ? "active" : ""}`}
+                  onClick={() => setSelectedLeague(slug)}
+                >
+                  {leagueName(slug)}
+                </button>
+              ))}
+              {selectedLeague && !TOP_5.includes(selectedLeague) && !["uefa.champions", "uefa.europa", "uefa.europa.conf", "rsa.1"].includes(selectedLeague) && (
                 <button className="filter-pill active">{leagueName(selectedLeague)}</button>
               )}
             </div>
@@ -532,3 +529,4 @@ export default function Home() {
     </div>
   );
 }
+

@@ -1,5 +1,6 @@
 "use client";
-import { leagueName, leagueBadge, leagueCountry } from "../lib/leagues";
+import { leagueName, leagueCountry } from "../lib/leagues";
+import LeagueLogo from "./LeagueLogo";
 
 function pickTop(m: any) {
   if (m.p_home == null) return null;
@@ -26,7 +27,7 @@ export default function LiveList({ matches }: { matches: any[] }) {
       {Object.entries(byLeague).map(([slug, list]) => (
         <section key={slug} className="league-section">
           <div className="league-header">
-            <span className="side-badge">{leagueBadge(slug)}</span>
+            <LeagueLogo slug={slug} />
             <span className="league-name">{leagueCountry(slug)} / {leagueName(slug)}</span>
             <span className="league-count">{list.length} live</span>
           </div>

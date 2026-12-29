@@ -1,26 +1,58 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { leagueName } from "../lib/leagues";
+import LeagueLogo from "./LeagueLogo";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8765";
 
-function zoneClass(rank: number, total: number, slug: string) {
-  const isUefa = slug === "uefa.champions" || slug === "uefa.europa" || slug === "uefa.europa.conf";
-  if (isUefa && total >= 20) {
-    if (rank <= 8) return "zone-uefa";
-    if (rank <= 24) return "zone-uel";
-    return "zone-releg";
+type ZoneDef = {
+  className: string;
+  label: string;
+  color: string;
+  from: number;
+  to: number;
+};
+
+function zoneDefs(slug: string, total: number): ZoneDef[] {
+  if (slug === "rsa.1") {
+    return [
+      { className: "zone-caf-cl", label: "CAF Champions League", color: "#3b9dff", from: 1, to: 2 },
+      { className: "zone-caf-cc", label: "CAF Confederation Cup", color: "#5ad1ff", from: 3, to: 3 },
+      { className: "zone-releg-playoff", label: "Relegation Playoff", color: "#ffb020", from: total - 1, to: total - 1 },
+      { className: "zone-releg", label: "Relegated", color: "#ff0046", from: total, to: total },
+    ].filter((z) => z.from <= total && z.to >= 1);
   }
-  if (total <= 5) {
-    if (rank <= 2) return "zone-uefa";
-    if (rank === total) return "zone-releg";
-    return "";
+
+  if (slug.startsWith("uefa.")) {
+    if (total >= 20) {
+      return [
+        { className: "zone-uefa", label: "Round of 16", color: "#3b9dff", from: 1, to: 8 },
+        { className: "zone-uel", label: "Knockout Playoffs", color: "#5ad1ff", from: 9, to: 24 },
+        { className: "zone-releg", label: "Eliminated", color: "#ff0046", from: 25, to: total },
+      ];
+    }
+    return [];
   }
-  if (rank <= 4) return "zone-uefa";
-  if (rank === 5) return "zone-uel";
-  if (rank === 6) return "zone-uecl";
-  if (rank > total - 3) return "zone-releg";
-  return "";
+
+  const isSecond = slug.endsWith(".2");
+  if (isSecond) {
+    return [
+      { className: "zone-promotion", label: "Promotion", color: "#14dc4b", from: 1, to: 2 },
+      { className: "zone-playoff", label: "Promotion Playoffs", color: "#5ad1ff", from: 3, to: 6 },
+      { className: "zone-releg", label: "Relegation", color: "#ff0046", from: total - 2, to: total },
+    ];
+  }
+
+  return [
+    { className: "zone-uefa", label: "UEFA Champions League", color: "#3b9dff", from: 1, to: 4 },
+    { className: "zone-uel", label: "UEFA Europa League", color: "#5ad1ff", from: 5, to: 5 },
+    { className: "zone-uecl", label: "UEFA Conference League", color: "#2dd4bf", from: 6, to: 6 },
+    { className: "zone-releg", label: "Relegation", color: "#ff0046", from: total - 2, to: total },
+  ];
+}
+
+function zoneFor(slug: string, rank: number, total: number): ZoneDef | null {
+  return zoneDefs(slug, total).find((z) => rank >= z.from && rank <= z.to) || null;
 }
 
 function sortRows(rows: any[]) {
@@ -37,7 +69,72 @@ function sortRows(rows: any[]) {
   });
 }
 
-export default function LeagueTable({ slug, fallbackFixtures = [] }: { slug: string; fallbackFixtures?: any[] }) {
+function buildFallbackTable(fixtures: any[]) {
+  const stats: Record<string, any> = {};
+  const ensure = (team: string) => {
+    if (!stats[team]) {
+      stats[team] = {
+        team,
+        logo: null,
+        played: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0,
+        form: [] as string[],
+        live: false, live_score: null, live_minute: null, next_match: null,
+      };
+    }
+  };
+
+  fixtures.forEach((f) => {
+    if (f.home) ensure(f.home);
+    if (f.away) ensure(f.away);
+    if (f.status === "scheduled" && stats[f.home]) {
+      if (!stats[f.home].next_match && f.away) stats[f.home].next_match = `vs ${f.away} (${f.date || ""})`;
+      if (!stats[f.away].next_match && f.home) stats[f.away].next_match = `vs ${f.home} (${f.date || ""})`;
+    }
+    const isLive = f.status === "in" || !!f.live_win_prob;
+    if (isLive) {
+      const hg = Number(f.home_goals ?? 0);
+      const ag = Number(f.away_goals ?? 0);
+      const clock = f.status_detail || f.clock || "LIVE";
+      [[f.home, hg, ag], [f.away, ag, hg]].forEach(([team, gf, ga]: any) => {
+        if (!team) return;
+        ensure(team);
+        const s = stats[team];
+        s.live = true; s.live_score = `${hg}-${ag}`; s.live_minute = clock;
+        s.played += 1; s.gf += gf; s.ga += ga;
+        if (gf > ga) { s.w += 1; s.form.push("W"); }
+        else if (gf === ga) { s.d += 1; s.form.push("D"); }
+        else { s.l += 1; s.form.push("L"); }
+      });
+    } else if (f.home_goals != null && f.away_goals != null) {
+      const hg = Number(f.home_goals);
+      const ag = Number(f.away_goals);
+      [[f.home, hg, ag], [f.away, ag, hg]].forEach(([team, gf, ga]: any) => {
+        if (!team) return;
+        ensure(team);
+        const s = stats[team];
+        s.played += 1; s.gf += gf; s.ga += ga;
+        if (gf > ga) { s.w += 1; s.form.push("W"); }
+        else if (gf === ga) { s.d += 1; s.form.push("D"); }
+        else { s.l += 1; s.form.push("L"); }
+      });
+    }
+  });
+
+  const table = Object.values(stats).map((s: any) => ({
+    ...s, gd: s.gf - s.ga, pts: s.w * 3 + s.d, form: s.form.slice(-5).join(""),
+  }));
+  table.sort((a: any, b: any) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf || a.team.localeCompare(b.team));
+  table.forEach((r: any, i: number) => { r.rank = i + 1; });
+  return [{ name: null, rows: table }];
+}
+
+export default function LeagueTable({
+  slug,
+  fallbackFixtures = [],
+}: {
+  slug: string;
+  fallbackFixtures?: any[];
+}) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -61,23 +158,40 @@ export default function LeagueTable({ slug, fallbackFixtures = [] }: { slug: str
     return () => { active = false; };
   }, [slug]);
 
-  const groups: { name: string | null; rows: any[] }[] = data?.groups || [];
+  const fallbackGroups = useMemo(() => {
+    if (!data || (data.table || []).length > 0) return [];
+    const relevant = fallbackFixtures.filter((f) => !f.league || f.league === slug);
+    return buildFallbackTable(relevant);
+  }, [data, fallbackFixtures, slug]);
+
+  const groups: { name: string | null; rows: any[] }[] =
+    (data?.groups && data.groups.length > 0 ? data.groups : fallbackGroups) || [];
   const liveMatches: any[] = data?.live_matches || [];
 
   if (loading && groups.length === 0) {
     return <div className="empty">Loading table...</div>;
   }
+
   if (groups.length === 0 || groups.every((g) => (g.rows || []).length === 0)) {
-    return <div className="empty">No teams or fixtures found for {leagueName(slug)} yet.</div>;
+    return (
+      <div className="empty">
+        No teams or fixtures found for {leagueName(slug)} yet.
+      </div>
+    );
   }
 
-  const multipleGroups = groups.length > 1 || (groups[0]?.name && groups[0].name !== "Overall");
+  const multipleGroups = groups.length > 1;
+  const firstTotal = groups[0]?.rows?.length || 0;
+  const legendDefs = zoneDefs(slug, firstTotal);
 
   return (
     <div className="board-wrap">
       <div className="board-head">
         <div>
-          <h2>{leagueName(slug)} Table</h2>
+          <h2 className="board-title">
+            <LeagueLogo slug={slug} size={28} />
+            <span>{leagueName(slug)} Table</span>
+          </h2>
           <p className="board-sub">
             Live playing teams, completed matches & upcoming fixtures
             {data?.live_count ? ` ? ${data.live_count} playing now` : ""}
@@ -85,12 +199,15 @@ export default function LeagueTable({ slug, fallbackFixtures = [] }: { slug: str
         </div>
       </div>
 
-      <div className="zone-legend">
-        <span><i className="dot dot-uefa" /> UEFA / Champions League</span>
-        <span><i className="dot dot-uel" /> Europa League</span>
-        <span><i className="dot dot-uecl" /> Conference League</span>
-        <span><i className="dot dot-releg" /> Relegation / Eliminated</span>
-      </div>
+      {legendDefs.length > 0 && (
+        <div className="zone-legend">
+          {legendDefs.map((z) => (
+            <span key={z.className}>
+              <i className="dot" style={{ background: z.color }} /> {z.label}
+            </span>
+          ))}
+        </div>
+      )}
 
       {liveMatches.length > 0 && (
         <div className="live-now-strip">
@@ -124,18 +241,31 @@ export default function LeagueTable({ slug, fallbackFixtures = [] }: { slug: str
               <tbody>
                 {rows.map((r: any, idx: number) => {
                   const displayRank = idx + 1;
-                  const z = zoneClass(displayRank, total, slug);
+                  const z = zoneFor(slug, displayRank, total);
                   return (
-                    <tr key={`${grp.name || "g"}-${r.team}`} className={`${z} ${r.live ? "live-team-row" : ""}`}>
+                    <tr key={`${grp.name || "g"}-${r.team}`} className={`${z ? z.className : ""} ${r.live ? "live-team-row" : ""}`}>
                       <td className="rank-cell">{displayRank}</td>
                       <td>
-                        {r.team}
-                        {r.live && (
-                          <span className="live-pill">LIVE {r.live_minute || ""} ? {r.live_score || ""}</span>
-                        )}
-                        {!r.live && r.next_match && (
-                          <span className="next-pill">{r.next_match}</span>
-                        )}
+                        <span className="team-cell">
+                          {r.logo ? (
+                            <img
+                              src={r.logo}
+                              alt=""
+                              className="team-logo"
+                              loading="lazy"
+                              onError={(e) => {
+                                (e.currentTarget as HTMLImageElement).style.display = "none";
+                              }}
+                            />
+                          ) : null}
+                          <span>{r.team}</span>
+                          {r.live && (
+                            <span className="live-pill">LIVE {r.live_minute || ""} ? {r.live_score || ""}</span>
+                          )}
+                          {!r.live && r.next_match && (
+                            <span className="next-pill">{r.next_match}</span>
+                          )}
+                        </span>
                       </td>
                       <td>{r.played}</td>
                       <td>{r.w}</td>
@@ -145,7 +275,9 @@ export default function LeagueTable({ slug, fallbackFixtures = [] }: { slug: str
                       <td>{r.ga}</td>
                       <td>{r.gd}</td>
                       <td className="pts-cell">{r.pts}</td>
-                      <td><span className="form-inline">{r.form || "-"}</span></td>
+                      <td>
+                        <span className="form-inline">{r.form || "-"}</span>
+                      </td>
                     </tr>
                   );
                 })}

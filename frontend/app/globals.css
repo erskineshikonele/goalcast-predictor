@@ -731,3 +731,40 @@ button{font:inherit;color:inherit}
 .board-table tr.zone-uel { background: rgba(90, 209, 255, 0.04); }
 .board-table tr.zone-uecl { background: rgba(45, 212, 191, 0.04); }
 .rank-cell { font-weight: 800; color: var(--text); }
+
+
+/* --- League & team logos --- */
+.league-logo {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.team-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.team-logo {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.board-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* --- CAF / promotion / relegation zones --- */
+.zone-caf-cl { border-left: 3px solid #3b9dff; background: rgba(59, 157, 255, 0.05); }
+.zone-caf-cc { border-left: 3px solid #5ad1ff; background: rgba(90, 209, 255, 0.04); }
+.zone-releg-playoff { border-left: 3px solid #ffb020; background: rgba(255, 176, 32, 0.05); }
+.zone-releg { border-left: 3px solid #ff0046; background: rgba(255, 0, 70, 0.05); }
+.zone-promotion { border-left: 3px solid #14dc4b; background: rgba(20, 220, 75, 0.05); }
+.zone-playoff { border-left: 3px solid #5ad1ff; background: rgba(90, 209, 255, 0.04); }
+.zone-uefa { border-left: 3px solid #3b9dff; background: rgba(59, 157, 255, 0.04); }
+.zone-uel { border-left: 3px solid #5ad1ff; background: rgba(90, 209, 255, 0.04); }
+.zone-uecl { border-left: 3px solid #2dd4bf; background: rgba(45, 212, 191, 0.04); }
+.zone-legend .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }

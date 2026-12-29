@@ -1,6 +1,7 @@
 "use client";
 import MatchRow from "./MatchRow";
-import { leagueName, leagueBadge, leagueCountry } from "../lib/leagues";
+import { leagueName, leagueCountry } from "../lib/leagues";
+import LeagueLogo from "./LeagueLogo";
 import type { SlipLeg } from "../lib/slip";
 
 export default function MatchList({
@@ -23,16 +24,12 @@ export default function MatchList({
       {Object.entries(byLeague).map(([slug, matches]) => (
         <section key={slug} className="league-section">
           <div className="league-header">
-            <span className="side-badge">{leagueBadge(slug)}</span>
+            <LeagueLogo slug={slug} />
             <span className="league-name">{leagueCountry(slug)} / {leagueName(slug)}</span>
             <span className="league-count">{matches.length} games</span>
           </div>
           {[...matches]
-            .sort(
-              (a, b) =>
-                (a.kickoff || a.date || "").localeCompare(b.kickoff || b.date || "") ||
-                a.id.localeCompare(b.id)
-            )
+            .sort((a, b) => (a.date || "").localeCompare(b.date || "") || a.id.localeCompare(b.id))
             .map((m) => (
               <MatchRow key={m.id} match={m} token={token} onAddLeg={onAddLeg} />
             ))}
