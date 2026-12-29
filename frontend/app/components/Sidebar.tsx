@@ -2,10 +2,24 @@
 import { leagueName, leagueBadge, leagueCountry, TOP_5 } from "../lib/leagues";
 
 export default function Sidebar({
-  leagues, selected, onSelect,
-}: { leagues: Record<string, number>; selected: string | null; onSelect: (s: string | null) => void }) {
+  leagues,
+  selected,
+  onSelect,
+  favoriteLeagues = [],
+  favoriteTeams = [],
+  onToggleFavoriteLeague,
+  onToggleFavoriteTeam,
+}: {
+  leagues: Record<string, number>;
+  selected: string | null;
+  onSelect: (s: string | null) => void;
+  favoriteLeagues?: string[];
+  favoriteTeams?: string[];
+  onToggleFavoriteLeague?: (slug: string) => void;
+  onToggleFavoriteTeam?: (team: string) => void;
+}) {
   const total = Object.values(leagues).reduce((a, b) => a + b, 0);
-  const others = Object.keys(leagues).filter((s) => !TOP_5.includes(s));
+  const others = Object.keys(leagues).filter((s) => !TOP_5.includes(s) && !favoriteLeagues.includes(s));
   const grouped: Record<string, string[]> = {};
   others.forEach((s) => {
     const c = leagueCountry(s);
@@ -16,6 +30,21 @@ export default function Sidebar({
 
   return (
     <aside className="sidebar">
+      {favoriteTeams.length > 0 && (
+        <>
+          <div className="sidebar-title">My Teams</div>
+          {favoriteTeams.map((t) => (
+            <div key={t} className="side-item fav-static">
+              <span className="side-badge">?</span>
+              <span className="side-name">{t}</span>
+              {onToggleFavoriteTeam && (
+                <button className="star-btn" onClick={() => onToggleFavoriteTeam(t)}>x</button>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+
       <button className={`side-item ${selected === null ? "active" : ""}`} onClick={() => onSelect(null)}>
         <span className="side-badge">ALL</span>
         <span className="side-name">All matches</span>
@@ -28,8 +57,29 @@ export default function Sidebar({
           <span className="side-badge">{leagueBadge(slug)}</span>
           <span className="side-name">{leagueName(slug)}</span>
           <span className="side-count">{leagues[slug] || 0}</span>
+          {onToggleFavoriteLeague && (
+            <span
+              className={`star-btn ${favoriteLeagues.includes(slug) ? "on" : ""}`}
+              onClick={(e) => { e.stopPropagation(); onToggleFavoriteLeague(slug); }}
+            >
+              ?
+            </span>
+          )}
         </button>
       ))}
+
+      {favoriteLeagues.filter((s) => !TOP_5.includes(s)).length > 0 && (
+        <>
+          <div className="sidebar-title">Pinned Leagues</div>
+          {favoriteLeagues.filter((s) => !TOP_5.includes(s)).map((slug) => (
+            <button key={slug} className={`side-item ${selected === slug ? "active" : ""}`} onClick={() => onSelect(slug)}>
+              <span className="side-badge">{leagueBadge(slug)}</span>
+              <span className="side-name">{leagueName(slug)}</span>
+              <span className="side-count">{leagues[slug] || 0}</span>
+            </button>
+          ))}
+        </>
+      )}
 
       {countries.length > 0 && <div className="sidebar-title">More Leagues</div>}
       {countries.map((c) => (

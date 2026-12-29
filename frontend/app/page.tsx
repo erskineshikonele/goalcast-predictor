@@ -8,16 +8,22 @@ import MatchList from "./components/MatchList";
 import ResultsList from "./components/ResultsList";
 import LiveList from "./components/LiveList";
 import NextList from "./components/NextList";
+import Leaderboard from "./components/Leaderboard";
+import ModelPerformance from "./components/ModelPerformance";
+import BetSlip from "./components/BetSlip";
+import NotificationsBell from "./components/NotificationsBell";
 import { leagueName } from "./lib/leagues";
+import type { SlipLeg } from "./lib/slip";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8765";
-type Mode = "live" | "next" | "predictions" | "results";
-const MODES: Mode[] = ["live", "next", "predictions", "results"];
+type Mode = "live" | "next" | "predictions" | "value" | "results" | "leaderboard" | "performance";
+const MODES: Mode[] = ["live", "next", "predictions", "value", "results", "leaderboard", "performance"];
 type User = { id?: number; name: string; email: string };
 type AuthPayload = { token: string; user: User };
 
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
   const [predictions, setPredictions] = useState<any[]>([]);
@@ -36,83 +42,41 @@ export default function Home() {
   const [slideKey, setSlideKey] = useState(0);
   const touchStartX = useRef<number | null>(null);
 
+  const [slipLegs, setSlipLegs] = useState<SlipLeg[]>([]);
+  const [slipSubmitting, setSlipSubmitting] = useState(false);
+  const [slipMsg, setSlipMsg] = useState("");
+  const [favLeagues, setFavLeagues] = useState<string[]>([]);
+  const [favTeams, setFavTeams] = useState<string[]>([]);
+
   useEffect(() => {
     const savedUser = localStorage.getItem("goalcast_user");
     const savedToken = localStorage.getItem("goalcast_token");
     if (savedUser && savedToken) {
       try {
         setUser(JSON.parse(savedUser));
+        setToken(savedToken);
       } catch {}
     }
+    try {
+      const fl = localStorage.getItem("goalcast_fav_leagues");
+      const ft = localStorage.getItem("goalcast_fav_teams");
+      if (fl) setFavLeagues(JSON.parse(fl));
+      if (ft) setFavTeams(JSON.parse(ft));
+    } catch {}
     setAuthChecked(true);
   }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    const params = new URLSearchParams(window.location.search);
-    const qMode = params.get("tab") as Mode | null;
-    const qLeague = params.get("league");
-    if (qMode && MODES.includes(qMode)) setMode(qMode);
-    if (qLeague) setSelectedLeague(qLeague);
-  }, [user]);
-
-  useEffect(() => {
-    if (!user) return;
-    const onPop = () => {
-      const params = new URLSearchParams(window.location.search);
-      const qMode = params.get("tab") as Mode | null;
-      const qLeague = params.get("league");
-      if (qMode && MODES.includes(qMode)) setMode(qMode);
-      setSelectedLeague(qLeague || null);
-    };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, [user]);
-
-  const pushHistory = (nextMode: Mode, nextLeague: string | null) => {
-    const params = new URLSearchParams();
-    params.set("tab", nextMode);
-    if (nextLeague) params.set("league", nextLeague);
-    window.history.pushState({ tab: nextMode, league: nextLeague }, "", `?${params.toString()}`);
-  };
-
-  const switchMode = (nextMode: Mode, direction?: "left" | "right") => {
-    if (nextMode === mode) return;
-    const oldIdx = MODES.indexOf(mode);
-    const newIdx = MODES.indexOf(nextMode);
-    const dir = direction || (newIdx >= oldIdx ? "left" : "right");
-    setSlideDir(dir);
-    setSlideKey((k) => k + 1);
-    setMode(nextMode);
-    setSelectedDate(null);
-    pushHistory(nextMode, selectedLeague);
-  };
-
-  const stepMode = (delta: number) => {
-    const idx = MODES.indexOf(mode);
-    const nextIdx = Math.max(0, Math.min(MODES.length - 1, idx + delta));
-    if (nextIdx !== idx) switchMode(MODES[nextIdx], delta > 0 ? "left" : "right");
-  };
-
-  const selectLeague = (slug: string | null) => {
-    setSelectedLeague(slug);
-    setSelectedDate(null);
-    pushHistory(mode, slug);
-  };
-
-  const goBack = () => {
-    window.history.back();
-  };
 
   const handleLogin = (payload: AuthPayload) => {
     localStorage.setItem("goalcast_token", payload.token);
     localStorage.setItem("goalcast_user", JSON.stringify(payload.user));
+    setToken(payload.token);
     setUser(payload.user);
   };
 
   const handleLogout = () => {
     localStorage.removeItem("goalcast_token");
     localStorage.removeItem("goalcast_user");
+    setToken(null);
     setUser(null);
   };
 
@@ -141,10 +105,78 @@ export default function Home() {
     return () => clearInterval(id);
   }, [user]);
 
+  const switchMode = (nextMode: Mode) => {
+    if (nextMode === mode) return;
+    const dir = MODES.indexOf(nextMode) >= MODES.indexOf(mode) ? "left" : "right";
+    setSlideDir(dir);
+    setSlideKey((k) => k + 1);
+    setMode(nextMode);
+    setSelectedDate(null);
+  };
+
+  const stepMode = (delta: number) => {
+    const idx = MODES.indexOf(mode);
+    const nextIdx = Math.max(0, Math.min(MODES.length - 1, idx + delta));
+    if (nextIdx !== idx) switchMode(MODES[nextIdx]);
+  };
+
+  const toggleFavLeague = (slug: string) => {
+    setFavLeagues((prev) => {
+      const next = prev.includes(slug) ? prev.filter((x) => x !== slug) : [...prev, slug];
+      localStorage.setItem("goalcast_fav_leagues", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const toggleFavTeam = (team: string) => {
+    setFavTeams((prev) => {
+      const next = prev.includes(team) ? prev.filter((x) => x !== team) : [...prev, team];
+      localStorage.setItem("goalcast_fav_teams", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const addLeg = (leg: SlipLeg) => {
+    setSlipLegs((prev) => {
+      const exists = prev.find((x) => x.id === leg.id);
+      if (exists) return prev.filter((x) => x.id !== leg.id);
+      return [...prev, leg];
+    });
+  };
+
+  const submitSlip = async () => {
+    if (!token || slipLegs.length === 0) return;
+    setSlipSubmitting(true);
+    setSlipMsg("");
+    let ok = 0;
+    for (const leg of slipLegs) {
+      const pickType =
+        leg.market === "home" || leg.market === "draw" || leg.market === "away" ? "1X2" : leg.market === "over25" ? "OVER25" : "BTTS";
+      const pickVal =
+        leg.market === "home" ? "1" : leg.market === "away" ? "2" : leg.market === "draw" ? "X" : "YES";
+      try {
+        const res = await fetch(`${API}/picks`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            fixture_external_id: leg.matchId,
+            pick_type: pickType,
+            pick_value: pickVal,
+          }),
+        });
+        if (res.ok) ok += 1;
+      } catch {}
+    }
+    setSlipSubmitting(false);
+    setSlipMsg(ok > 0 ? `Saved ${ok} picks to your Leaderboard profile!` : "Could not submit picks.");
+    if (ok > 0) setSlipLegs([]);
+  };
+
   const source = useMemo(() => {
     if (mode === "live") return live;
     if (mode === "next") return next;
     if (mode === "results") return results;
+    if (mode === "value") return predictions.filter((p) => (p.best_value?.ev_pct || 0) >= 2);
     return predictions;
   }, [mode, live, next, results, predictions]);
 
@@ -182,11 +214,14 @@ export default function Home() {
     });
   }, [leagueFiltered, selectedDate, search]);
 
-  const counts: Record<Mode, number> = {
+  const counts: Record<string, number> = {
     live: live.length,
     next: next.length,
     predictions: predictions.length,
+    value: predictions.filter((p) => (p.best_value?.ev_pct || 0) >= 2).length,
     results: results.length,
+    leaderboard: 0,
+    performance: 0,
   };
 
   if (!authChecked) {
@@ -201,7 +236,7 @@ export default function Home() {
   if (!user) return <LoginScreen onLogin={handleLogin} />;
 
   const leagueLabel = selectedLeague ? leagueName(selectedLeague) : "All leagues";
-  const modeIdx = MODES.indexOf(mode);
+  const showFilters = ["live", "next", "predictions", "value", "results"].includes(mode);
 
   return (
     <div className="app-shell">
@@ -220,6 +255,7 @@ export default function Home() {
           </div>
         </div>
         <div className="topbar-right">
+          <NotificationsBell token={token} />
           {backtest && (
             <span className="stat-pill">
               LL {backtest.log_loss.toFixed(2)} / Acc {(backtest.accuracy * 100).toFixed(0)}%
@@ -235,27 +271,30 @@ export default function Home() {
 
       <div className="subbar">
         <div className="subbar-label">SOCCER</div>
-        <button className="slide-arrow" disabled={modeIdx === 0} onClick={() => stepMode(-1)} title="Previous tab">&lt;</button>
-        <button className={`sub-tab ${mode === "live" ? "active" : ""}`} onClick={() => switchMode("live")}>
-          Live <span className="cnt">{counts.live}</span>
-        </button>
-        <button className={`sub-tab ${mode === "next" ? "active" : ""}`} onClick={() => switchMode("next")}>
-          Next <span className="cnt">{counts.next}</span>
-        </button>
-        <button className={`sub-tab ${mode === "predictions" ? "active" : ""}`} onClick={() => switchMode("predictions")}>
-          Predictions <span className="cnt">{counts.predictions}</span>
-        </button>
-        <button className={`sub-tab ${mode === "results" ? "active" : ""}`} onClick={() => switchMode("results")}>
-          Results <span className="cnt">{counts.results}</span>
-        </button>
-        <button className="slide-arrow" disabled={modeIdx === MODES.length - 1} onClick={() => stepMode(1)} title="Next tab">&gt;</button>
-        {selectedLeague && (
-          <button className="back-btn" onClick={goBack}>Back</button>
-        )}
+        <button className="slide-arrow" onClick={() => stepMode(-1)}>&lt;</button>
+        {MODES.map((m) => (
+          <button
+            key={m}
+            className={`sub-tab ${mode === m ? "active" : ""}`}
+            onClick={() => switchMode(m)}
+          >
+            {m === "value" ? "Value +EV" : m === "leaderboard" ? "Leaderboard" : m === "performance" ? "Model Perf" : m.charAt(0).toUpperCase() + m.slice(1)}
+            {showFilters && counts[m] !== undefined ? <span className="cnt">{counts[m]}</span> : null}
+          </button>
+        ))}
+        <button className="slide-arrow" onClick={() => stepMode(1)}>&gt;</button>
       </div>
 
       <div className="body">
-        <Sidebar leagues={leagueCounts} selected={selectedLeague} onSelect={selectLeague} />
+        <Sidebar
+          leagues={leagueCounts}
+          selected={selectedLeague}
+          onSelect={setSelectedLeague}
+          favoriteLeagues={favLeagues}
+          favoriteTeams={favTeams}
+          onToggleFavoriteLeague={toggleFavLeague}
+          onToggleFavoriteTeam={toggleFavTeam}
+        />
         <main
           className={`main ${mode === "live" ? "live-mode" : ""}`}
           onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
@@ -266,28 +305,33 @@ export default function Home() {
             touchStartX.current = null;
           }}
         >
-          <div className="league-summary">
-            <span className="league-summary-name">{leagueLabel}</span>
-            <span className="league-summary-count">{leagueFiltered.length} games</span>
-            {selectedDate && <span className="league-summary-shown">/ {filtered.length} shown</span>}
-          </div>
+          {showFilters && (
+            <div className="league-summary">
+              <span className="league-summary-name">{leagueLabel}</span>
+              <span className="league-summary-count">{leagueFiltered.length} games</span>
+            </div>
+          )}
 
-          {mode !== "live" && (
+          {showFilters && mode !== "live" && (
             <DateTabs dates={dates} selected={selectedDate} onSelect={setSelectedDate} />
           )}
 
           <div key={`${mode}-${slideKey}`} className={`slide-pane slide-${slideDir}`}>
-            {loading ? (
+            {mode === "leaderboard" ? (
+              <Leaderboard token={token} />
+            ) : mode === "performance" ? (
+              <ModelPerformance />
+            ) : loading ? (
               <div className="empty">Loading...</div>
             ) : mode === "live" ? (
               <LiveList matches={filtered} />
             ) : mode === "next" ? (
               <NextList matches={filtered} />
-            ) : mode === "predictions" ? (
+            ) : mode === "predictions" || mode === "value" ? (
               filtered.length === 0 ? (
-                <div className="empty">No predictions match this filter.</div>
+                <div className="empty">No matches match this filter.</div>
               ) : (
-                <MatchList predictions={filtered} />
+                <MatchList predictions={filtered} token={token} onAddLeg={addLeg} />
               )
             ) : filtered.length === 0 ? (
               <div className="empty">No results match this filter.</div>
@@ -297,6 +341,15 @@ export default function Home() {
           </div>
         </main>
       </div>
+
+      <BetSlip
+        legs={slipLegs}
+        onRemove={(id) => setSlipLegs((prev) => prev.filter((x) => x.id !== id))}
+        onClear={() => setSlipLegs([])}
+        onSubmit={submitSlip}
+        submitting={slipSubmitting}
+        message={slipMsg}
+      />
     </div>
   );
 }

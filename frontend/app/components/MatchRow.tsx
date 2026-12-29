@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import MatchDetail from "./MatchDetail";
+import type { SlipLeg } from "../lib/slip";
 
 function topOutcome(m: any) {
   const opts = [
@@ -23,14 +24,22 @@ function timeLabel(m: any) {
     const dt = new Date(m.kickoff);
     return dt.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
   }
-  const dt = new Date(m.date + "T00:00:00");
-  return dt.toLocaleDateString("en-US", { day: "2-digit", month: "short" });
+  return m.date;
 }
 
-export default function MatchRow({ match }: { match: any }) {
+export default function MatchRow({
+  match,
+  token,
+  onAddLeg,
+}: {
+  match: any;
+  token?: string | null;
+  onAddLeg?: (leg: SlipLeg) => void;
+}) {
   const [open, setOpen] = useState(false);
   const pick = topOutcome(match);
   const topScore = match.top_scores?.[0];
+  const evPct = match.best_value?.ev_pct;
 
   return (
     <div className={`match-row-wrap ${open ? "open" : ""}`}>
@@ -45,11 +54,10 @@ export default function MatchRow({ match }: { match: any }) {
         <span className={`pick-badge ${confidenceClass(pick.p)}`}>
           {pick.label}
           <small>{Math.round(pick.p * 100)}%</small>
+          {typeof evPct === "number" && evPct >= 2 ? <em className="ev-mini">+{evPct}%</em> : null}
         </span>
       </button>
-      {open && <MatchDetail match={match} />}
+      {open && <MatchDetail match={match} token={token} onAddLeg={onAddLeg} />}
     </div>
   );
 }
-
-
