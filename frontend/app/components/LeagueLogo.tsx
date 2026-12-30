@@ -5,6 +5,7 @@ import { leagueLogoUrl, leagueBadge } from "../lib/leagues";
 export default function LeagueLogo({ slug, size = 20 }: { slug: string; size?: number }) {
   const [failed, setFailed] = useState(false);
   const url = leagueLogoUrl(slug);
+
   if (!url || failed) {
     return (
       <span className="side-badge" style={{ width: size + 8, height: size }}>
@@ -12,6 +13,7 @@ export default function LeagueLogo({ slug, size = 20 }: { slug: string; size?: n
       </span>
     );
   }
+
   return (
     <img
       src={url}
@@ -20,6 +22,7 @@ export default function LeagueLogo({ slug, size = 20 }: { slug: string; size?: n
       height={size}
       className="league-logo"
       loading="lazy"
+      referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
     />
   );

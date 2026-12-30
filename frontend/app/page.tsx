@@ -306,6 +306,7 @@ export default function Home() {
   const leagueLabel = selectedLeague ? leagueName(selectedLeague) : "All leagues";
   const fallbackFixtures = [...results, ...live, ...next, ...predictions];
   const showingLeagueTableInline = topTab === "matches" && selectedLeague && leagueView === "table";
+  const specialTablePills = ["uefa.champions", "uefa.europa", "uefa.europa.conf", "rsa.1"];
 
   return (
     <div className="app-shell">
@@ -381,22 +382,20 @@ export default function Home() {
             <>
               <div className="match-subbar">
                 {selectedLeague ? (
-                  <>
-                    <div className="league-view-toggle">
-                      <button
-                        className={`filter-pill ${leagueView === "matches" ? "active" : ""}`}
-                        onClick={() => setLeagueView("matches")}
-                      >
-                        Matches
-                      </button>
-                      <button
-                        className={`filter-pill ${leagueView === "table" ? "active" : ""}`}
-                        onClick={() => setLeagueView("table")}
-                      >
-                        Table
-                      </button>
-                    </div>
-                  </>
+                  <div className="league-view-toggle">
+                    <button
+                      className={`filter-pill ${leagueView === "matches" ? "active" : ""}`}
+                      onClick={() => setLeagueView("matches")}
+                    >
+                      Matches
+                    </button>
+                    <button
+                      className={`filter-pill ${leagueView === "table" ? "active" : ""}`}
+                      onClick={() => setLeagueView("table")}
+                    >
+                      Table
+                    </button>
+                  </div>
                 ) : (
                   <>
                     <button
@@ -470,7 +469,7 @@ export default function Home() {
                   {leagueName(slug)}
                 </button>
               ))}
-              {(["uefa.champions", "uefa.europa", "uefa.europa.conf", "rsa.1"] as const).map((slug) => (
+              {specialTablePills.map((slug) => (
                 <button
                   key={slug}
                   className={`filter-pill ${tableLeague === slug ? "active" : ""}`}
@@ -479,7 +478,7 @@ export default function Home() {
                   {leagueName(slug)}
                 </button>
               ))}
-              {selectedLeague && !TOP_5.includes(selectedLeague) && !["uefa.champions", "uefa.europa", "uefa.europa.conf", "rsa.1"].includes(selectedLeague) && (
+              {selectedLeague && !TOP_5.includes(selectedLeague) && !specialTablePills.includes(selectedLeague) && (
                 <button className="filter-pill active">{leagueName(selectedLeague)}</button>
               )}
             </div>
@@ -529,4 +528,3 @@ export default function Home() {
     </div>
   );
 }
-

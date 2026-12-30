@@ -39,20 +39,35 @@ export const LEAGUE_COUNTRY: Record<string, string> = {
   "rsa.1": "South Africa",
 };
 
-export const LEAGUE_LOGO_IDS: Record<string, number> = {
-  "eng.1": 39, "eng.2": 40,
-  "esp.1": 140, "esp.2": 141,
-  "ita.1": 135, "ita.2": 136,
-  "ger.1": 78, "ger.2": 79,
-  "fra.1": 61, "fra.2": 62,
-  "uefa.champions": 2, "uefa.europa": 3, "uefa.europa.conf": 848,
-  "ned.1": 88, "por.1": 94,
-  "rsa.1": 288,
+// Verified current sources:
+// - PSL: official site asset (psl.co.za)
+// - Others: Brandfetch public CDN (auto-updated from official league sites)
+// - UEFA: official UEFA brand mark (shared across UCL/UEL/UECL)
+export const LEAGUE_LOGO_DOMAINS: Record<string, string> = {
+  "eng.1": "premierleague.com",
+  "eng.2": "efl.com",
+  "esp.1": "laliga.com",
+  "esp.2": "laliga.com",
+  "ita.1": "legaseriea.it",
+  "ita.2": "legaseriea.it",
+  "ger.1": "bundesliga.com",
+  "ger.2": "bundesliga.com",
+  "fra.1": "ligue1.fr",
+  "fra.2": "ligue1.fr",
+  "uefa.champions": "uefa.com",
+  "uefa.europa": "uefa.com",
+  "uefa.europa.conf": "uefa.com",
+  "ned.1": "eredivisie.nl",
+  "por.1": "ligaportugal.pt",
+  "rsa.1": "psl.co.za",
 };
 
 export const leagueLogoUrl = (slug: string): string | null => {
-  const id = LEAGUE_LOGO_IDS[slug];
-  return id ? `https://media.api-sports.io/football/leagues/${id}.png` : null;
+  if (slug === "rsa.1") {
+    return "https://www.psl.co.za/assets/images/logo.png";
+  }
+  const domain = LEAGUE_LOGO_DOMAINS[slug];
+  return domain ? `https://cdn.brandfetch.io/${domain}/w/512/h/512` : null;
 };
 
 export const TOP_5 = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
