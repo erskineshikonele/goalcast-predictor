@@ -13,12 +13,13 @@ import LeagueTable from "./components/LeagueTable";
 import TopValueStrip from "./components/TopValueStrip";
 import BetSlip from "./components/BetSlip";
 import NotificationsBell from "./components/NotificationsBell";
+import LineupLab from "./components/LineupLab";
 import { leagueName, TOP_5 } from "./lib/leagues";
 import type { SlipLeg } from "./lib/slip";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8765";
-type TopTab = "matches" | "tables" | "leaderboard" | "model";
-const TOP_TABS: TopTab[] = ["matches", "tables", "leaderboard", "model"];
+type TopTab = "matches" | "tables" | "lineup" | "leaderboard" | "model";
+const TOP_TABS: TopTab[] = ["matches", "tables", "lineup", "leaderboard", "model"];
 type MatchSubTab = "live" | "upcoming" | "results";
 type UpcomingFilter = "all" | "predicted" | "value";
 type User = { id?: number; name: string; email: string };
@@ -358,6 +359,9 @@ export default function Home() {
         <button className={`sub-tab ${topTab === "tables" ? "active" : ""}`} onClick={() => switchTopTab("tables")}>
           Tables
         </button>
+        <button className={`sub-tab ${topTab === "lineup" ? "active" : ""}`} onClick={() => switchTopTab("lineup")}>
+          Lineup Lab
+        </button>
         <button className={`sub-tab ${topTab === "leaderboard" ? "active" : ""}`} onClick={() => switchTopTab("leaderboard")}>
           Leaderboard
         </button>
@@ -508,6 +512,8 @@ export default function Home() {
               <ModelPerformance />
             ) : topTab === "tables" ? (
               <LeagueTable slug={tableLeague} fallbackFixtures={fallbackFixtures} />
+            ) : topTab === "lineup" ? (
+              <LineupLab predictions={predictions} token={token} />
             ) : showingLeagueTableInline ? (
               <LeagueTable slug={selectedLeague as string} fallbackFixtures={fallbackFixtures} />
             ) : loading ? (

@@ -34,6 +34,8 @@ class Prediction(Base):
     p_over25 = Column(Float)
     p_btts = Column(Float)
     top_scores = Column(String)
+    lambda_home = Column(Float, nullable=True)
+    lambda_away = Column(Float, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
     __table_args__ = (UniqueConstraint("fixture_external_id", name="uq_pred_fixture"),)
 
@@ -78,8 +80,8 @@ class UserPick(Base):
     match_date = Column(Date, index=True)
     home_team = Column(String)
     away_team = Column(String)
-    pick_type = Column(String)      # 1X2 | SCORE | BTTS | OVER25
-    pick_value = Column(String)     # 1 | X | 2 | 2-1 | YES | NO
+    pick_type = Column(String)
+    pick_value = Column(String)
     points = Column(Float, default=0.0)
     settled = Column(Boolean, default=False)
     created_at = Column(DateTime, server_default=func.now())
@@ -89,10 +91,20 @@ class NotificationItem(Base):
     __tablename__ = "notifications"
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, index=True, nullable=False)
-    kind = Column(String)           # high_confidence | lineup | result | kickoff
+    kind = Column(String)
     title = Column(String)
     body = Column(Text)
     match_id = Column(String, nullable=True)
     league_slug = Column(String, nullable=True)
     read = Column(Boolean, default=False)
     created_at = Column(DateTime, server_default=func.now())
+
+
+class UserLineup(Base):
+    __tablename__ = "user_lineups"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, index=True, nullable=False)
+    fixture_external_id = Column(String, index=True, nullable=False)
+    payload = Column(Text, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
+    __table_args__ = (UniqueConstraint("user_id", "fixture_external_id", name="uq_user_fixture_lineup"),)

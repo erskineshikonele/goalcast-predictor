@@ -1122,3 +1122,14 @@ def latest_backtest(db: Session = Depends(get_db)):
         }
         for r in rows
     ]
+
+
+# ---------- Lineup Lab ----------
+from .lineup_lab import router as lineup_lab_router
+from sqlalchemy import text as _gc_text
+
+app.include_router(lineup_lab_router)
+
+with engine.begin() as _gc_conn:
+    _gc_conn.execute(_gc_text("ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_home DOUBLE PRECISION"))
+    _gc_conn.execute(_gc_text("ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_away DOUBLE PRECISION"))
