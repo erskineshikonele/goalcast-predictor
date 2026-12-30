@@ -7,7 +7,41 @@ function lastName(name: string) {
   return parts[parts.length - 1];
 }
 
-function parseFormation(formation: string | undefined | null, outfieldCount: number): number[] {
+function posGroup(pos?: string): "GK" | "DEF" | "MID" | "FWD" | "UNK" {
+  const p = (pos || "").toUpperCase().trim();
+  if (!p) return "UNK";
+  if (["G", "GK", "GOALKEEPER"].includes(p) || p.includes("GOAL")) return "GK";
+  if (
+    ["D", "DEF", "DEFENDER", "CB", "CD", "LCB", "RCB", "LB", "RB", "LWB", "RWB", "SW"].includes(p) ||
+    p.includes("BACK") || p.includes("DEF")
+  ) return "DEF";
+  if (
+    ["M", "MID", "MIDFIELDER", "CM", "DM", "CDM", "AM", "CAM", "LM", "RM", "LCM", "RCM", "LDM", "RDM", "LAM", "RAM"].includes(p) ||
+    p.includes("MID")
+  ) return "MID";
+  if (
+    ["F", "FWD", "FORWARD", "ST", "CF", "SS", "LW", "RW", "LF", "RF", "W", "STRIKER", "FW"].includes(p) ||
+    p.includes("FOR") || p.includes("STRIK") || p.includes("WING")
+  ) return "FWD";
+  return "UNK";
+}
+
+function sideRank(pos?: string, mirror = false): number {
+  const p = (pos || "").toUpperCase();
+  let r = 2;
+  if (["LB", "LWB", "LCB", "LM", "LW", "LF", "LDM", "LCM", "LAM", "L"].some((x) => p === x || p.startsWith(x))) r = 1;
+  else if (["RB", "RWB", "RCB", "RM", "RW", "RF", "RDM", "RCM", "RAM", "R"].some((x) => p === x || p.startsWith(x))) r = 3;
+  return mirror ? 4 - r : r;
+}
+
+function midDepth(pos?: string): number {
+  const p = (pos || "").toUpperCase();
+  if (["DM", "CDM", "LDM", "RDM"].some((x) => p.includes(x))) return 1;
+  if (["AM", "CAM", "LAM", "RAM", "LW", "RW", "W", "ATTACK"].some((x) => p.includes(x))) return 3;
+  return 2;
+}
+
+function formationCounts(formation?: string | null, outfieldCount = 10): number[] {
   if (formation) {
     const parts = formation
       .split(/[^0-9]+/)
@@ -26,51 +60,7 @@ function parseFormation(formation: string | undefined | null, outfieldCount: num
   }
   if (outfieldCount === 10) return [4, 4, 2];
   if (outfieldCount === 9) return [4, 3, 2];
-  if (outfieldCount === 11) return [4, 4, 3];
   return [outfieldCount];
-}
-
-function normPos(p: any): string {
-  return String(p?.position || "").toUpperCase().trim();
-}
-
-function posGroup(p: any): "GK" | "DEF" | "MID" | "FWD" | "UNK" {
-  const pos = normPos(p);
-  if (!pos) return "UNK";
-  if (["G", "GK", "GOALKEEPER"].includes(pos) || pos.includes("GOAL")) return "GK";
-  if (
-    ["D", "DEF", "DEFENDER", "CB", "CD", "LCB", "RCB", "LB", "RB", "LWB", "RWB", "SW"].includes(pos) ||
-    pos.includes("BACK") || pos.includes("DEF")
-  ) return "DEF";
-  if (
-    ["M", "MID", "MIDFIELDER", "CM", "DM", "CDM", "AM", "CAM", "LM", "RM", "LCM", "RCM", "LDM", "RDM", "LAM", "RAM"].includes(pos) ||
-    pos.includes("MID")
-  ) return "MID";
-  if (
-    ["F", "FWD", "FORWARD", "ST", "CF", "SS", "LW", "RW", "LF", "RF", "W", "STRIKER", "FW"].includes(pos) ||
-    pos.includes("FOR") || pos.includes("STRIK") || pos.includes("WING")
-  ) return "FWD";
-  return "UNK";
-}
-
-function sideRank(p: any, mirror: boolean): number {
-  const pos = normPos(p);
-  let r = 2; // center
-  if (["LB", "LWB", "LCB", "LM", "LW", "LF", "LDM", "LCM", "LAM", "L"].some((x) => pos === x || pos.startsWith(x))) r = 1;
-  else if (["RB", "RWB", "RCB", "RM", "RW", "RF", "RDM", "RCM", "RAM", "R"].some((x) => pos === x || pos.startsWith(x))) r = 3;
-  return mirror ? 4 - r : r;
-}
-
-function midDepth(p: any): number {
-  const pos = normPos(p);
-  if (["DM", "CDM", "LDM", "RDM"].some((x) => pos.includes(x))) return 1;
-  if (["AM", "CAM", "LAM", "RAM", "LW", "RW", "W", "ATTACK"].some((x) => pos.includes(x))) return 3;
-  return 2;
-}
-
-function formationPlaceNum(p: any): number {
-  const n = Number(p?.formationPlace);
-  return Number.isFinite(n) && n > 0 ? n : 99;
 }
 
 type Side = {
@@ -80,126 +70,96 @@ type Side = {
   substitutes?: any[];
 };
 
-function buildTeamLines(side: Side | null | undefined, mirror: boolean) {
+function buildLines(side: Side | null | undefined, mirror: boolean) {
   if (!side || !side.starters || side.starters.length === 0) return null;
   const starters = [...side.starters];
 
-  let gk = starters.find((p) => posGroup(p) === "GK") || starters.find((p) => formationPlaceNum(p) === 1);
-  if (!gk) {
-    const sorted = [...starters].sort((a, b) => formationPlaceNum(a) - formationPlaceNum(b));
-    gk = sorted[0];
-  }
-  let outfield = starters.filter((p) => p !== gk);
-  if (outfield.length > 10) outfield = outfield.slice(0, 10);
+  // 1) Find GK by position or formationPlace === 1
+  let gk = starters.find((p) => posGroup(p.position) === "GK");
+  if (!gk) gk = starters.find((p) => String(p.formationPlace) === "1");
+  if (!gk) gk = starters[0];
 
-  const linesCounts = parseFormation(side.formation, outfield.length);
-  let counts = [...linesCounts];
-  const sumCounts = counts.reduce((a, b) => a + b, 0);
-  if (sumCounts !== outfield.length) counts = [outfield.length];
+  const outfield = starters.filter((p) => p !== gk).slice(0, 10);
 
-  const defs = outfield.filter((p) => posGroup(p) === "DEF");
-  const pureFwds = outfield.filter((p) => {
-    const pos = normPos(p);
-    return ["F", "FWD", "FORWARD", "ST", "CF", "SS", "STRIKER", "FW"].includes(pos) || pos.includes("STRIK");
-  });
-  const wings = outfield.filter((p) => {
-    const g = posGroup(p);
-    if (g === "DEF" || g === "GK") return false;
-    const pos = normPos(p);
-    return pos === "LW" || pos === "RW" || pos === "LF" || pos === "RF" || pos === "W" || pos.includes("WING");
-  });
-  const ams = outfield.filter((p) => {
-    const pos = normPos(p);
-    return ["AM", "CAM", "LAM", "RAM"].some((x) => pos.includes(x));
-  });
+  // 2) Split outfield by position group
+  const defs = outfield.filter((p) => posGroup(p.position) === "DEF");
+  const fwds = outfield.filter((p) => posGroup(p.position) === "FWD");
+  const mids = outfield.filter((p) => posGroup(p.position) === "MID");
+  const unknowns = outfield.filter((p) => posGroup(p.position) === "UNK");
 
-  const used = new Set<any>();
-  const take = (pool: any[], count: number) => {
-    const available = pool.filter((p) => !used.has(p));
-    available.sort((a, b) => formationPlaceNum(a) - formationPlaceNum(b) || sideRank(a, mirror) - sideRank(b, mirror));
-    const picked = available.slice(0, count);
-    picked.forEach((p) => used.add(p));
-    return picked;
-  };
-
-  const defCount = counts[0];
-  const fwdCount = counts.length > 1 ? counts[counts.length - 1] : 0;
-  const midCounts = counts.length > 2 ? counts.slice(1, -1) : (counts.length === 2 ? [counts[1]] : []);
-
-  // DEF line
-  let defLine = take(defs, defCount);
-  if (defLine.length < defCount) defLine = defLine.concat(take(outfield, defCount - defLine.length));
-
-  // FWD line
-  let fwdLine: any[] = [];
-  if (fwdCount > 0) {
-    fwdLine = fwdLine.concat(take(pureFwds, fwdCount));
-    if (fwdLine.length < fwdCount) fwdLine = fwdLine.concat(take(wings, fwdCount - fwdLine.length));
-    if (fwdLine.length < fwdCount) fwdLine = fwdLine.concat(take(ams, fwdCount - fwdLine.length));
-    if (fwdLine.length < fwdCount) fwdLine = fwdLine.concat(take(outfield, fwdCount - fwdLine.length));
-  }
-
-  // MID lines
-  const middleLines: any[][] = [];
-  if (midCounts.length > 0) {
-    let remaining = outfield.filter((p) => !used.has(p) && p !== gk);
-    remaining.sort(
-      (a, b) =>
-        midDepth(a) - midDepth(b) ||
-        formationPlaceNum(a) - formationPlaceNum(b) ||
-        sideRank(a, mirror) - sideRank(b, mirror)
-    );
+  // 3) If position data is poor, fall back to formationPlace order
+  if (defs.length === 0 && mids.length === 0 && fwds.length === 0) {
+    const sorted = [...outfield].sort((a, b) => Number(a.formationPlace || 99) - Number(b.formationPlace || 99));
+    const counts = formationCounts(side.formation, sorted.length);
     let idx = 0;
-    for (const c of midCounts) {
-      const chunk = remaining.slice(idx, idx + c);
-      if (chunk.length < c) chunk.push(...take(outfield, c - chunk.length));
-      chunk.forEach((p) => used.add(p));
-      middleLines.push(chunk);
+    const lines: any[][] = [];
+    for (const c of counts) {
+      lines.push(sorted.slice(idx, idx + c));
       idx += c;
     }
-    const leftover = outfield.filter((p) => !used.has(p) && p !== gk);
-    if (leftover.length > 0 && middleLines.length > 0) {
-      middleLines[middleLines.length - 1].push(...leftover);
-      leftover.forEach((p) => used.add(p));
-    }
-  } else {
-    const remaining = outfield.filter((p) => !used.has(p) && p !== gk);
-    if (remaining.length > 0) middleLines.push(remaining);
+    if (idx < sorted.length) lines[lines.length - 1].push(...sorted.slice(idx));
+    lines.forEach((l) => l.sort((a, b) => sideRank(a.position, mirror) - sideRank(b.position, mirror)));
+    return { gk, lines };
   }
 
-  const allLines: any[][] = [defLine, ...middleLines];
-  if (fwdCount > 0) allLines.push(fwdLine);
-
-  const included = new Set(allLines.flat());
-  const missing = outfield.filter((p) => !included.has(p));
-  if (missing.length > 0) {
-    if (allLines.length > 0) allLines[allLines.length - 1].push(...missing);
-    else allLines.push(missing);
+  // 4) Distribute any unknown players into the most sensible outfield line
+  const unknownForMid = unknowns.slice();
+  if (fwds.length === 0 && mids.length > 0) {
+    fwds.push(unknownForMid.pop());
+  } else if (mids.length === 0 && defs.length > 0) {
+    mids.push(unknownForMid.pop());
+  }
+  while (unknownForMid.length > 0) {
+    if (defs.length < 4) defs.push(unknownForMid.pop());
+    else if (fwds.length < 3) fwds.push(unknownForMid.pop());
+    else mids.push(unknownForMid.pop());
   }
 
-  allLines.forEach((line) => {
-    line.sort((a, b) => sideRank(a, mirror) - sideRank(b, mirror) || formationPlaceNum(a) - formationPlaceNum(b));
-  });
+  // 5) Sort each line left-to-right (mirrored for away team)
+  defs.sort((a, b) => sideRank(a.position, mirror) - sideRank(b.position, mirror));
+  fwds.sort((a, b) => sideRank(a.position, mirror) - sideRank(b.position, mirror));
 
-  return { gk, lines: allLines };
+  const midLines: any[][] = [];
+  if (mids.length > 0) {
+    const buckets: Record<number, any[]> = {};
+    mids.forEach((p) => {
+      const d = midDepth(p.position);
+      if (!buckets[d]) buckets[d] = [];
+      buckets[d].push(p);
+    });
+    Object.keys(buckets)
+      .map(Number)
+      .sort((a, b) => b - a) // attacking mid at top, defensive mid near defence
+      .forEach((d) => {
+        const bucket = buckets[d];
+        bucket.sort((a, b) => sideRank(a.position, mirror) - sideRank(b.position, mirror));
+        midLines.push(bucket);
+      });
+  }
+
+  // 6) Order from attack ? defence (GK is separate, bottom)
+  const lines: any[][] = [];
+  if (fwds.length > 0) lines.push(fwds);
+  midLines.forEach((m) => lines.push(m));
+  if (defs.length > 0) lines.push(defs);
+
+  return { gk, lines };
 }
 
 export default function LineupPitch({ home, away }: { home?: any; away?: any }) {
-  const h = buildTeamLines(home, false);
-  const a = buildTeamLines(away, true);
+  const h = buildLines(home, false);
+  const a = buildLines(away, true);
   if (!h || !a) {
     return <div className="lineups-empty">Lineups are not available for both teams yet.</div>;
   }
 
-  const xHome = (li: number) => {
-    const m = h.lines.length;
-    if (m <= 1) return 30;
-    return 18 + (44 - 18) * (li / (m - 1));
+  const xHome = (li: number, total: number) => {
+    if (total <= 1) return 28;
+    return 18 + (42 - 18) * (li / (total - 1));
   };
-  const xAway = (li: number) => {
-    const m = a.lines.length;
-    if (m <= 1) return 70;
-    return 82 - (82 - 56) * (li / (m - 1));
+  const xAway = (li: number, total: number) => {
+    if (total <= 1) return 72;
+    return 82 - (82 - 58) * (li / (total - 1));
   };
   const yFor = (i: number, count: number) => {
     if (count <= 1) return 50;
@@ -221,7 +181,7 @@ export default function LineupPitch({ home, away }: { home?: any; away?: any }) 
         <div className="fs-sub-list">
           {subs.map((p: any, i: number) => (
             <div className="fs-sub-item" key={p.id || `${p.name}-${i}`}>
-              <span className="fs-sub-shirt">{p.jersey || "?"}</span>
+              <span className="fs-sub-shirt">{p.jersey || "-"}</span>
               <span className="fs-sub-name">{p.name}</span>
               <span className="fs-sub-pos">{p.position || ""}</span>
               {p.subbedIn && <span className="fs-sub-in">IN</span>}
@@ -260,12 +220,12 @@ export default function LineupPitch({ home, away }: { home?: any; away?: any }) 
 
           {renderPlayer(h.gk, 6, 50, "h-gk")}
           {h.lines.map((line, li) =>
-            line.map((p, pi) => renderPlayer(p, xHome(li), yFor(pi, line.length), `h-${li}-${pi}`))
+            line.map((p, pi) => renderPlayer(p, xHome(li, h.lines.length), yFor(pi, line.length), `h-${li}-${pi}`))
           )}
 
           {renderPlayer(a.gk, 94, 50, "a-gk")}
           {a.lines.map((line, li) =>
-            line.map((p, pi) => renderPlayer(p, xAway(li), yFor(pi, line.length), `a-${li}-${pi}`))
+            line.map((p, pi) => renderPlayer(p, xAway(li, a.lines.length), yFor(pi, line.length), `a-${li}-${pi}`))
           )}
         </div>
       </div>
