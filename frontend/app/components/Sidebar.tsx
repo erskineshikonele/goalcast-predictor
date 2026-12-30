@@ -38,7 +38,7 @@ export default function Sidebar({
           <div className="sidebar-title">My Teams</div>
           {favoriteTeams.map((t) => (
             <div key={t} className="side-item fav-static">
-              <span className="side-badge">?</span>
+              <span className="side-badge">{"\u2605"}</span>
               <span className="side-name">{t}</span>
               {onToggleFavoriteTeam && (
                 <button className="star-btn" onClick={() => onToggleFavoriteTeam(t)}>x</button>
@@ -65,7 +65,7 @@ export default function Sidebar({
               className={`star-btn ${favoriteLeagues.includes(slug) ? "on" : ""}`}
               onClick={(e) => { e.stopPropagation(); onToggleFavoriteLeague(slug); }}
             >
-              ?
+              {"\u2605"}
             </span>
           )}
         </button>
@@ -82,7 +82,7 @@ export default function Sidebar({
               className={`star-btn ${favoriteLeagues.includes(slug) ? "on" : ""}`}
               onClick={(e) => { e.stopPropagation(); onToggleFavoriteLeague(slug); }}
             >
-              ?
+              {"\u2605"}
             </span>
           )}
         </button>
