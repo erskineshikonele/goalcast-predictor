@@ -769,3 +769,157 @@ button{font:inherit;color:inherit}
 .zone-uecl { border-left: 3px solid #2dd4bf; background: rgba(45, 212, 191, 0.04); }
 .zone-legend .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
 
+
+
+/* ============================================================
+   MOBILE / PHONE RESPONSIVE LAYOUT
+   ============================================================ */
+.menu-btn { display: none; }
+.sidebar-backdrop { display: none; }
+.sidebar-drawer { flex-shrink: 0; }
+
+@media (max-width: 900px) {
+  /* ---- Top bar ---- */
+  .topbar { padding: 0 10px; gap: 8px; }
+  .topbar-left { min-width: 0; gap: 8px; }
+  .brand-name { font-size: 16px; }
+  .brand-sub { display: none; }
+  .menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    background: #0a1a21;
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .topbar-center { min-width: 0; justify-content: flex-start; }
+  .search-wrap { width: 100%; }
+  .search-box { padding: 6px 8px; font-size: 12px; }
+  .topbar-right { gap: 6px; flex-shrink: 0; }
+  .stat-pill { display: none; }
+  .user-name { display: none; }
+  .user-chip { padding: 2px; }
+  .logout-btn { font-size: 10px; padding: 2px 4px; }
+  .notif-panel { width: min(300px, calc(100vw - 16px)); right: -4px; }
+
+  /* ---- Top tabs scroll horizontally ---- */
+  .subbar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 0 8px;
+  }
+  .subbar::-webkit-scrollbar { display: none; }
+  .subbar-label { display: none; }
+  .sub-tab { padding: 0 10px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+  .slide-arrow { display: none; }
+
+  /* ---- Sidebar becomes a slide-in drawer ---- */
+  .sidebar-drawer {
+    position: fixed;
+    top: 48px;
+    left: 0;
+    bottom: 0;
+    width: 280px;
+    max-width: 86vw;
+    transform: translateX(-105%);
+    transition: transform 0.22s ease;
+    z-index: 80;
+    overflow-y: auto;
+    background: var(--panel);
+    box-shadow: 6px 0 28px rgba(0, 0, 0, 0.55);
+  }
+  .sidebar-drawer.open { transform: translateX(0); }
+  .sidebar-drawer .sidebar {
+    display: block;
+    position: static;
+    width: 100%;
+    height: auto;
+    border-right: none;
+    padding-bottom: 48px;
+  }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    top: 48px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 70;
+  }
+
+  /* ---- Filters & summaries ---- */
+  .match-subbar { padding: 8px 10px; gap: 6px; }
+  .league-summary-inline { margin-left: 0; width: 100%; justify-content: space-between; }
+  .upcoming-filters { padding: 8px 10px; gap: 5px; }
+  .league-quick-pills { padding: 8px 10px; gap: 6px; }
+  .league-summary { padding: 8px 10px; }
+
+  /* ---- Match rows compact ---- */
+  .match-row { padding: 8px 10px; gap: 6px; }
+  .match-team { font-size: 12px; }
+  .pred-score { font-size: 12px; min-width: 48px; padding: 2px 4px; }
+  .pred-label { font-size: 7px; }
+  .pick-badge { font-size: 10px; padding: 2px 3px; }
+  .pick-badge small { font-size: 8px; }
+  .league-header { padding: 6px 10px; position: static; }
+  .date-tabs { padding: 0 8px; position: static; }
+  .match-detail { padding: 10px; }
+  .detail-grid { grid-template-columns: 1fr; gap: 12px; }
+  .value-grid { grid-template-columns: repeat(2, 1fr); }
+  .value-strip { padding: 10px; }
+
+  /* ---- Tables scroll horizontally, never crush ---- */
+  .table-group-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .board-wrap, .perf-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 12px 10px; }
+  .board-table { min-width: 560px; }
+  .board-table th, .board-table td { padding: 7px 8px; font-size: 11px; }
+  .board-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .my-points-card { flex-wrap: wrap; gap: 14px; }
+  .perf-cards { grid-template-columns: repeat(2, 1fr); }
+  .zone-legend { padding: 8px 10px 0; }
+  .live-now-strip { padding: 10px; }
+  .live-now-grid { flex-direction: column; }
+  .live-now-card { width: 100%; justify-content: space-between; }
+
+  /* ---- Bet slip becomes a bottom sheet ---- */
+  .slip-box {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 60vh;
+    border-radius: 12px;
+  }
+
+  /* ---- Login screen stacks ---- */
+  .login-page { padding: 14px; }
+  .login-shell { grid-template-columns: 1fr; }
+  .login-brand-panel { padding: 22px; gap: 18px; border-right: none; border-bottom: 1px solid var(--line); }
+  .login-brand-panel h1 { font-size: 30px; }
+  .login-card { padding: 22px; }
+  .login-features { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .match-row { grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr) 46px; }
+  .pred-score { font-size: 11px; min-width: 42px; }
+  .match-team { font-size: 11.5px; }
+  .sub-tab { font-size: 10.5px; padding: 0 8px; }
+  .date-tab { font-size: 10px; padding: 8px 9px; }
+  .value-grid { grid-template-columns: 1fr 1fr; }
+  .slip-box { left: 6px; right: 6px; bottom: 6px; }
+  .filter-pill { font-size: 10px; padding: 3px 8px; }
+  .sub-pill { font-size: 10px; padding: 4px 9px; }
+  .top-value-grid { grid-template-columns: 1fr; }
+  .ctx-grid { grid-template-columns: 1fr; }
+  .fs-subs-grid { grid-template-columns: 1fr; }
+}

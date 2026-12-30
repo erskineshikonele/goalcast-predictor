@@ -49,6 +49,7 @@ export default function Home() {
   const [upcomingFilter, setUpcomingFilter] = useState<UpcomingFilter>("predicted");
   const [leagueView, setLeagueView] = useState<"matches" | "table">("matches");
   const [loading, setLoading] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [slideDir, setSlideDir] = useState<"left" | "right">("left");
   const [slideKey, setSlideKey] = useState(0);
@@ -123,6 +124,7 @@ export default function Home() {
     setSlideDir(dir);
     setSlideKey((k) => k + 1);
     setTopTab(nextTab);
+    setSidebarOpen(false);
   };
 
   const stepTopTab = (delta: number) => {
@@ -312,6 +314,13 @@ export default function Home() {
     <div className="app-shell">
       <header className="topbar">
         <div className="topbar-left">
+          <button
+            className="menu-btn"
+            aria-label="Open menu"
+            onClick={() => setSidebarOpen(true)}
+          >
+            {"\u2630"}
+          </button>
           <Logo size={32} subtitle={false} />
         </div>
         <div className="topbar-center">
@@ -359,15 +368,23 @@ export default function Home() {
       </div>
 
       <div className="body">
-        <Sidebar
-          leagues={leagueCounts}
-          selected={selectedLeague}
-          onSelect={handleSelectLeague}
-          favoriteLeagues={favLeagues}
-          favoriteTeams={favTeams}
-          onToggleFavoriteLeague={toggleFavLeague}
-          onToggleFavoriteTeam={toggleFavTeam}
-        />
+        <div className={`sidebar-drawer ${sidebarOpen ? "open" : ""}`}>
+          <Sidebar
+            leagues={leagueCounts}
+            selected={selectedLeague}
+            onSelect={(slug) => {
+              handleSelectLeague(slug);
+              setSidebarOpen(false);
+            }}
+            favoriteLeagues={favLeagues}
+            favoriteTeams={favTeams}
+            onToggleFavoriteLeague={toggleFavLeague}
+            onToggleFavoriteTeam={toggleFavTeam}
+          />
+        </div>
+        {sidebarOpen && (
+          <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
+        )}
         <main
           className={`main ${topTab === "matches" && matchSub === "live" ? "live-mode" : ""}`}
           onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
