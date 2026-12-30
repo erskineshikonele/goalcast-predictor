@@ -40,6 +40,25 @@ export const LEAGUE_COUNTRY: Record<string, string> = {
 };
 
 export const LEAGUE_LOGO_PRIMARY: Record<string, string> = {
+  "eng.1": "https://media.api-sports.io/football/leagues/39.png",
+  "eng.2": "https://media.api-sports.io/football/leagues/40.png",
+  "esp.1": "https://media.api-sports.io/football/leagues/140.png",
+  "esp.2": "https://media.api-sports.io/football/leagues/141.png",
+  "ita.1": "https://media.api-sports.io/football/leagues/135.png",
+  "ita.2": "https://media.api-sports.io/football/leagues/136.png",
+  "ger.1": "https://media.api-sports.io/football/leagues/78.png",
+  "ger.2": "https://media.api-sports.io/football/leagues/79.png",
+  "fra.1": "https://media.api-sports.io/football/leagues/61.png",
+  "fra.2": "https://media.api-sports.io/football/leagues/62.png",
+  "uefa.champions": "https://upload.wikimedia.org/wikipedia/commons/e/e2/UEFA_Champions_League_logo.png",
+  "uefa.europa": "https://upload.wikimedia.org/wikipedia/commons/7/78/Europa_League_2021.svg",
+  "uefa.europa.conf": "https://upload.wikimedia.org/wikipedia/commons/2/26/UEFA_Conference_League_logo_%282024_version%29.svg",
+  "ned.1": "https://media.api-sports.io/football/leagues/88.png",
+  "por.1": "https://media.api-sports.io/football/leagues/94.png",
+  "rsa.1": "https://www.psl.co.za/assets/images/logo.png",
+};
+
+export const LEAGUE_LOGO_FALLBACK: Record<string, string> = {
   "eng.1": "https://cdn.brandfetch.io/premierleague.com/w/512/h/512",
   "eng.2": "https://cdn.brandfetch.io/efl.com/w/512/h/512",
   "esp.1": "https://cdn.brandfetch.io/laliga.com/w/512/h/512",
@@ -55,26 +74,7 @@ export const LEAGUE_LOGO_PRIMARY: Record<string, string> = {
   "uefa.europa.conf": "https://media.api-sports.io/football/leagues/848.png",
   "ned.1": "https://cdn.brandfetch.io/eredivisie.nl/w/512/h/512",
   "por.1": "https://cdn.brandfetch.io/ligaportugal.pt/w/512/h/512",
-  "rsa.1": "https://cdn.brandfetch.io/betway.com/w/512/h/512",
-};
-
-export const LEAGUE_LOGO_FALLBACK: Record<string, string> = {
-  "eng.1": "https://media.api-sports.io/football/leagues/39.png",
-  "eng.2": "https://media.api-sports.io/football/leagues/40.png",
-  "esp.1": "https://media.api-sports.io/football/leagues/140.png",
-  "esp.2": "https://media.api-sports.io/football/leagues/141.png",
-  "ita.1": "https://media.api-sports.io/football/leagues/135.png",
-  "ita.2": "https://media.api-sports.io/football/leagues/136.png",
-  "ger.1": "https://media.api-sports.io/football/leagues/78.png",
-  "ger.2": "https://media.api-sports.io/football/leagues/79.png",
-  "fra.1": "https://media.api-sports.io/football/leagues/61.png",
-  "fra.2": "https://media.api-sports.io/football/leagues/62.png",
-  "uefa.champions": "https://commons.wikimedia.org/wiki/Special:FilePath/UEFA_Champions_League_logo.png",
-  "uefa.europa": "https://commons.wikimedia.org/wiki/Special:FilePath/Europa_League_2021.svg",
-  "uefa.europa.conf": "https://commons.wikimedia.org/wiki/Special:FilePath/UEFA_Conference_League_logo.svg",
-  "ned.1": "https://media.api-sports.io/football/leagues/88.png",
-  "por.1": "https://media.api-sports.io/football/leagues/94.png",
-  "rsa.1": "https://www.psl.co.za/assets/images/logo.png",
+  "rsa.1": "https://cdn.brandfetch.io/psl.co.za/w/512/h/512",
 };
 
 export const TOP_5 = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
