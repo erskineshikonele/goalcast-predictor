@@ -1,12 +1,15 @@
 "use client";
 import { useState } from "react";
-import { leagueLogoUrl, leagueBadge } from "../lib/leagues";
+import { LEAGUE_LOGO_PRIMARY, LEAGUE_LOGO_FALLBACK, leagueBadge } from "../lib/leagues";
 
 export default function LeagueLogo({ slug, size = 20 }: { slug: string; size?: number }) {
-  const [failed, setFailed] = useState(false);
-  const url = leagueLogoUrl(slug);
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
+  const primary = LEAGUE_LOGO_PRIMARY[slug];
+  const fallback = LEAGUE_LOGO_FALLBACK[slug];
 
-  if (!url || failed) {
+  const src = stage === 0 ? primary : stage === 1 ? fallback : null;
+
+  if (!src) {
     return (
       <span className="side-badge" style={{ width: size + 8, height: size }}>
         {leagueBadge(slug)}
@@ -16,14 +19,13 @@ export default function LeagueLogo({ slug, size = 20 }: { slug: string; size?: n
 
   return (
     <img
-      src={url}
+      src={src}
       alt={slug}
       width={size}
       height={size}
       className="league-logo"
       loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => setStage((s) => (s === 0 ? 1 : 2))}
     />
   );
 }

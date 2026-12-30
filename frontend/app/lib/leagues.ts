@@ -39,35 +39,44 @@ export const LEAGUE_COUNTRY: Record<string, string> = {
   "rsa.1": "South Africa",
 };
 
-// Verified current sources:
-// - PSL: official site asset (psl.co.za)
-// - Others: Brandfetch public CDN (auto-updated from official league sites)
-// - UEFA: official UEFA brand mark (shared across UCL/UEL/UECL)
-export const LEAGUE_LOGO_DOMAINS: Record<string, string> = {
-  "eng.1": "premierleague.com",
-  "eng.2": "efl.com",
-  "esp.1": "laliga.com",
-  "esp.2": "laliga.com",
-  "ita.1": "legaseriea.it",
-  "ita.2": "legaseriea.it",
-  "ger.1": "bundesliga.com",
-  "ger.2": "bundesliga.com",
-  "fra.1": "ligue1.fr",
-  "fra.2": "ligue1.fr",
-  "uefa.champions": "uefa.com",
-  "uefa.europa": "uefa.com",
-  "uefa.europa.conf": "uefa.com",
-  "ned.1": "eredivisie.nl",
-  "por.1": "ligaportugal.pt",
-  "rsa.1": "psl.co.za",
+// Primary: current official / Brandfetch CDN
+export const LEAGUE_LOGO_PRIMARY: Record<string, string> = {
+  "eng.1": "https://cdn.brandfetch.io/premierleague.com/w/512/h/512",
+  "eng.2": "https://cdn.brandfetch.io/efl.com/w/512/h/512",
+  "esp.1": "https://cdn.brandfetch.io/laliga.com/w/512/h/512",
+  "esp.2": "https://cdn.brandfetch.io/laliga.com/w/512/h/512",
+  "ita.1": "https://cdn.brandfetch.io/legaseriea.it/w/512/h/512",
+  "ita.2": "https://cdn.brandfetch.io/legaseriea.it/w/512/h/512",
+  "ger.1": "https://cdn.brandfetch.io/bundesliga.com/w/512/h/512",
+  "ger.2": "https://cdn.brandfetch.io/bundesliga.com/w/512/h/512",
+  "fra.1": "https://cdn.brandfetch.io/ligue1.fr/w/512/h/512",
+  "fra.2": "https://cdn.brandfetch.io/ligue1.fr/w/512/h/512",
+  "uefa.champions": "https://cdn.brandfetch.io/uefa.com/w/512/h/512",
+  "uefa.europa": "https://cdn.brandfetch.io/uefa.com/w/512/h/512",
+  "uefa.europa.conf": "https://cdn.brandfetch.io/uefa.com/w/512/h/512",
+  "ned.1": "https://cdn.brandfetch.io/eredivisie.nl/w/512/h/512",
+  "por.1": "https://cdn.brandfetch.io/ligaportugal.pt/w/512/h/512",
+  "rsa.1": "https://www.psl.co.za/assets/images/logo.png",
 };
 
-export const leagueLogoUrl = (slug: string): string | null => {
-  if (slug === "rsa.1") {
-    return "https://www.psl.co.za/assets/images/logo.png";
-  }
-  const domain = LEAGUE_LOGO_DOMAINS[slug];
-  return domain ? `https://cdn.brandfetch.io/${domain}/w/512/h/512` : null;
+// Fallback: api-sports league IDs (stable, widely used)
+export const LEAGUE_LOGO_FALLBACK: Record<string, string> = {
+  "eng.1": "https://media.api-sports.io/football/leagues/39.png",
+  "eng.2": "https://media.api-sports.io/football/leagues/40.png",
+  "esp.1": "https://media.api-sports.io/football/leagues/140.png",
+  "esp.2": "https://media.api-sports.io/football/leagues/141.png",
+  "ita.1": "https://media.api-sports.io/football/leagues/135.png",
+  "ita.2": "https://media.api-sports.io/football/leagues/136.png",
+  "ger.1": "https://media.api-sports.io/football/leagues/78.png",
+  "ger.2": "https://media.api-sports.io/football/leagues/79.png",
+  "fra.1": "https://media.api-sports.io/football/leagues/61.png",
+  "fra.2": "https://media.api-sports.io/football/leagues/62.png",
+  "uefa.champions": "https://media.api-sports.io/football/leagues/2.png",
+  "uefa.europa": "https://media.api-sports.io/football/leagues/3.png",
+  "uefa.europa.conf": "https://media.api-sports.io/football/leagues/848.png",
+  "ned.1": "https://media.api-sports.io/football/leagues/88.png",
+  "por.1": "https://media.api-sports.io/football/leagues/94.png",
+  "rsa.1": "https://cdn.brandfetch.io/psl.co.za/w/512/h/512",
 };
 
 export const TOP_5 = ["eng.1", "esp.1", "ita.1", "ger.1", "fra.1"];
