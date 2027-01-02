@@ -13,10 +13,20 @@ function labelFor(d: string) {
 }
 
 export default function DateTabs({
-  dates, selected, onSelect,
-}: { dates: string[]; selected: string | null; onSelect: (d: string | null) => void }) {
+  dates,
+  selected,
+  onSelect,
+}: {
+  dates: string[];
+  selected: string | null;
+  onSelect: (d: string | null) => void;
+}) {
   return (
-    <div className="date-tabs">
+    <div
+      className="date-tabs"
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
+    >
       <button className={`date-tab ${selected === null ? "active" : ""}`} onClick={() => onSelect(null)}>
         All
       </button>

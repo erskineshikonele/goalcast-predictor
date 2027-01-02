@@ -1008,3 +1008,75 @@ button{font:inherit;color:inherit}
   .lab-prob-row .pbar-track { grid-column: 1; }
   .lab-controls { align-items: flex-start; }
 }
+
+
+/* --- Mobile friendly league tables: keep Pts visible, hide less important columns --- */
+@media (max-width: 768px) {
+  .league-board { overflow-x: visible; }
+  .league-board .table-group-wrap { overflow-x: visible; }
+
+  .board-table.league-table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .board-table.league-table th,
+  .board-table.league-table td {
+    padding: 6px 3px;
+    font-size: 10px;
+  }
+
+  .board-table.league-table .col-w,
+  .board-table.league-table .col-d,
+  .board-table.league-table .col-l,
+  .board-table.league-table .col-gf,
+  .board-table.league-table .col-ga {
+    display: none;
+  }
+
+  .board-table.league-table .col-rank { width: 22px; text-align: center; }
+  .board-table.league-table .col-p { width: 24px; text-align: center; }
+  .board-table.league-table .col-gd { width: 28px; text-align: center; }
+  .board-table.league-table .col-pts { width: 34px; text-align: center; font-weight: 800; }
+  .board-table.league-table .col-form { width: 46px; }
+  .board-table.league-table .col-team { width: auto; }
+
+  .team-cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    max-width: 100%;
+  }
+  .team-name-text {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .board-table.league-table .next-pill { display: none; }
+  .board-table.league-table .live-pill {
+    font-size: 8px;
+    padding: 1px 4px;
+    margin-left: 0;
+    white-space: nowrap;
+  }
+
+  .team-logo { width: 14px; height: 14px; }
+}
+
+@media (max-width: 480px) {
+  .board-table.league-table .col-form { display: none; }
+  .board-table.league-table th,
+  .board-table.league-table td {
+    font-size: 9.5px;
+    padding: 5px 2px;
+  }
+  .board-table.league-table .col-rank { width: 18px; }
+  .board-table.league-table .col-p { width: 22px; }
+  .board-table.league-table .col-gd { width: 26px; }
+  .board-table.league-table .col-pts { width: 32px; }
+}

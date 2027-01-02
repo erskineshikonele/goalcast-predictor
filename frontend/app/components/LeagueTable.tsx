@@ -185,7 +185,11 @@ export default function LeagueTable({
   const legendDefs = zoneDefs(slug, firstTotal);
 
   return (
-    <div className="board-wrap">
+    <div
+      className="board-wrap league-board"
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
+    >
       <div className="board-head">
         <div>
           <h2 className="board-title">
@@ -194,7 +198,7 @@ export default function LeagueTable({
           </h2>
           <p className="board-sub">
             Live playing teams, completed matches & upcoming fixtures
-            {data?.live_count ? ` ? ${data.live_count} playing now` : ""}
+            {data?.live_count ? ` - ${data.live_count} playing now` : ""}
           </p>
         </div>
       </div>
@@ -231,11 +235,20 @@ export default function LeagueTable({
         return (
           <div key={grp.name || `group-${gi}`} className="table-group-wrap">
             {multipleGroups && grp.name && <h3 className="group-title">{grp.name}</h3>}
-            <table className="board-table">
+            <table className="board-table league-table">
               <thead>
                 <tr>
-                  <th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th>
-                  <th>GF</th><th>GA</th><th>GD</th><th>Pts</th><th>Form</th>
+                  <th className="col-rank">#</th>
+                  <th className="col-team">Team</th>
+                  <th className="col-p">P</th>
+                  <th className="col-w">W</th>
+                  <th className="col-d">D</th>
+                  <th className="col-l">L</th>
+                  <th className="col-gf">GF</th>
+                  <th className="col-ga">GA</th>
+                  <th className="col-gd">GD</th>
+                  <th className="col-pts">Pts</th>
+                  <th className="col-form">Form</th>
                 </tr>
               </thead>
               <tbody>
@@ -244,8 +257,8 @@ export default function LeagueTable({
                   const z = zoneFor(slug, displayRank, total);
                   return (
                     <tr key={`${grp.name || "g"}-${r.team}`} className={`${z ? z.className : ""} ${r.live ? "live-team-row" : ""}`}>
-                      <td className="rank-cell">{displayRank}</td>
-                      <td>
+                      <td className="rank-cell col-rank">{displayRank}</td>
+                      <td className="col-team">
                         <span className="team-cell">
                           {r.logo ? (
                             <img
@@ -258,24 +271,24 @@ export default function LeagueTable({
                               }}
                             />
                           ) : null}
-                          <span>{r.team}</span>
+                          <span className="team-name-text">{r.team}</span>
                           {r.live && (
-                            <span className="live-pill">LIVE {r.live_minute || ""} ? {r.live_score || ""}</span>
+                            <span className="live-pill">LIVE {r.live_minute || ""} - {r.live_score || ""}</span>
                           )}
                           {!r.live && r.next_match && (
                             <span className="next-pill">{r.next_match}</span>
                           )}
                         </span>
                       </td>
-                      <td>{r.played}</td>
-                      <td>{r.w}</td>
-                      <td>{r.d}</td>
-                      <td>{r.l}</td>
-                      <td>{r.gf}</td>
-                      <td>{r.ga}</td>
-                      <td>{r.gd}</td>
-                      <td className="pts-cell">{r.pts}</td>
-                      <td>
+                      <td className="col-p">{r.played}</td>
+                      <td className="col-w">{r.w}</td>
+                      <td className="col-d">{r.d}</td>
+                      <td className="col-l">{r.l}</td>
+                      <td className="col-gf">{r.gf}</td>
+                      <td className="col-ga">{r.ga}</td>
+                      <td className="col-gd">{r.gd}</td>
+                      <td className="pts-cell col-pts">{r.pts}</td>
+                      <td className="col-form">
                         <span className="form-inline">{r.form || "-"}</span>
                       </td>
                     </tr>
