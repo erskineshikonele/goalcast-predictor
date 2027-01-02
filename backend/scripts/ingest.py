@@ -2,6 +2,7 @@ import sys, json, os
 sys.path.append(".")
 from datetime import date
 import pandas as pd
+from sqlalchemy import text
 from app.db import SessionLocal, Base, engine
 from app.models import Fixture, Prediction
 from app.ingestion import sync_leagues, sync_fixtures
@@ -11,8 +12,19 @@ from app.config import LEAGUES
 DAYS_BACK = int(os.getenv("INGEST_DAYS_BACK", "400"))
 
 
+def ensure_schema():
+    with engine.begin() as conn:
+        conn.execute(text(
+            "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_home DOUBLE PRECISION"
+        ))
+        conn.execute(text(
+            "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_away DOUBLE PRECISION"
+        ))
+
+
 def main():
     Base.metadata.create_all(bind=engine)
+    ensure_schema()
     db = SessionLocal()
     try:
         sync_leagues(db, LEAGUES)
@@ -46,9 +58,13 @@ def main():
                 skipped_teams += 1
                 continue
             p = model.predict(f.home_team, f.away_team)
-            existing = db.query(Prediction).filter_by(fixture_external_id=f.external_id).first()
+            existing = db.query(Prediction).filter_by(
+                fixture_external_id=f.external_id
+            ).first()
             if existing:
-                existing.p_home, existing.p_draw, existing.p_away = p["p_home"], p["p_draw"], p["p_away"]
+                existing.p_home, existing.p_draw, existing.p_away = (
+                    p["p_home"], p["p_draw"], p["p_away"]
+                )
                 existing.p_over25, existing.p_btts = p["p_over25"], p["p_btts"]
                 existing.top_scores = json.dumps(p["top_scores"])
                 existing.lambda_home = p.get("lambda_home")
@@ -56,8 +72,11 @@ def main():
             else:
                 db.add(Prediction(
                     fixture_external_id=f.external_id,
-                    p_home=p["p_home"], p_draw=p["p_draw"], p_away=p["p_away"],
-                    p_over25=p["p_over25"], p_btts=p["p_btts"],
+                    p_home=p["p_home"],
+                    p_draw=p["p_draw"],
+                    p_away=p["p_away"],
+                    p_over25=p["p_over25"],
+                    p_btts=p["p_btts"],
                     top_scores=json.dumps(p["top_scores"]),
                     lambda_home=p.get("lambda_home"),
                     lambda_away=p.get("lambda_away"),
