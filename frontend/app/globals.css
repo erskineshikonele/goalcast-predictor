@@ -1491,3 +1491,40 @@ button{font:inherit;color:inherit}
   .mobile-table-pills .filter-pill { flex-shrink: 0; }
 }
 
+
+
+
+/* --- Explicit desktop layout lock --- */
+@media (min-width: 901px) {
+  .mobile-only { display: none !important; }
+
+  .topbar.desktop-only {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+
+  .subbar.desktop-only {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    height: 38px !important;
+    overflow-x: auto;
+  }
+
+  .body {
+    display: flex !important;
+    flex-direction: row !important;
+  }
+
+  .sidebar-drawer.desktop-only {
+    display: block !important;
+    flex-shrink: 0;
+  }
+
+  .main {
+    display: block !important;
+    flex: 1;
+    min-width: 0;
+  }
+}
