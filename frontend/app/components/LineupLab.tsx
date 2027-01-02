@@ -16,6 +16,7 @@ type Player = {
   jersey?: string;
   position?: string;
   posGroup: PosGroup;
+  formationPlace?: number | string;
   officialStarter?: boolean;
 };
 type Slot = { slotGroup: PosGroup; player: Player | null };
@@ -34,6 +35,29 @@ function lastName(name: string) {
   if (!name) return "";
   const parts = name.trim().split(/\s+/);
   return parts.length === 1 ? name : parts[parts.length - 1];
+}
+
+function posGroupFromStr(pos?: string): PosGroup {
+  const p = (pos || "").toUpperCase().trim();
+  if (!p) return "MID";
+  if (["G", "GK", "GOALKEEPER", "KEEPER"].includes(p) || p.includes("GOAL")) return "GK";
+  if (["D", "DEF", "DEFENDER", "DF", "CB", "CD", "LCB", "RCB", "LB", "RB", "LWB", "RWB", "SW"].includes(p) || p.includes("BACK") || p.includes("DEF")) return "DEF";
+  if (["F", "FWD", "FORWARD", "FW", "ST", "CF", "SS", "LW", "RW", "LF", "RF", "W", "STRIKER"].includes(p) || p.includes("FOR") || p.includes("STRIK") || p.includes("WING") || p.includes("ATTACK")) return "FWD";
+  return "MID";
+}
+
+function sideRank(pos?: string): number {
+  const p = (pos || "").toUpperCase();
+  if (["LB", "LWB", "LCB", "LM", "LW", "LF", "LDM", "LCM", "LAM", "L"].some((x) => p === x || p.startsWith(x))) return 1;
+  if (["RB", "RWB", "RCB", "RM", "RW", "RF", "RDM", "RCM", "RAM", "R"].some((x) => p === x || p.startsWith(x))) return 3;
+  return 2;
+}
+
+function midDepth(pos?: string): number {
+  const p = (pos || "").toUpperCase();
+  if (["DM", "CDM", "LDM", "RDM"].some((x) => p.includes(x))) return 1;
+  if (["AM", "CAM", "LAM", "RAM", "LW", "RW", "W", "ATTACK"].some((x) => p.includes(x))) return 3;
+  return 2;
 }
 
 function formationLines(formation: string): { group: PosGroup; count: number }[] {
@@ -63,19 +87,39 @@ function formationLines(formation: string): { group: PosGroup; count: number }[]
   return lines.filter((l) => l.count > 0 || l.group === "GK");
 }
 
+function pickBestForLine(players: Player[], used: Set<string>, group: PosGroup): Player | null {
+  const avail = players.filter((p) => !used.has(p.id));
+  if (avail.length === 0) return null;
+
+  const exact = avail.filter((p) => p.posGroup === group);
+  const pool = exact.length > 0 ? exact : avail;
+
+  const sorted = [...pool].sort((a, b) => {
+    if (group === "GK") return 0;
+    if (group === "MID") {
+      const dd = midDepth(b.position) - midDepth(a.position);
+      if (dd !== 0) return dd;
+    }
+    const sr = sideRank(a.position) - sideRank(b.position);
+    if (sr !== 0) return sr;
+    const ap = Number(a.formationPlace || 99);
+    const bp = Number(b.formationPlace || 99);
+    return ap - bp;
+  });
+  return sorted[0] || null;
+}
+
 function buildSlots(formation: string, players: Player[]): { slots: Slot[]; bench: Player[] } {
   const lines = formationLines(formation);
-  const remaining = [...players];
   const used = new Set<string>();
   const slots: Slot[] = [];
+
   for (const line of lines) {
     for (let i = 0; i < line.count; i++) {
-      let idx = remaining.findIndex((p) => p.posGroup === line.group && !used.has(p.id));
-      if (idx < 0) idx = remaining.findIndex((p) => !used.has(p.id));
-      if (idx >= 0) {
-        const p = remaining[idx];
-        used.add(p.id);
-        slots.push({ slotGroup: line.group, player: p });
+      const chosen = pickBestForLine(players, used, line.group);
+      if (chosen) {
+        used.add(chosen.id);
+        slots.push({ slotGroup: line.group, player: chosen });
       } else {
         slots.push({ slotGroup: line.group, player: null });
       }
@@ -86,9 +130,11 @@ function buildSlots(formation: string, players: Player[]): { slots: Slot[]; benc
 }
 
 function toPlayer(p: any): Player {
-  const pg = (p.posGroup || "MID").toUpperCase();
+  const rawGroup = (p.posGroup || "").toUpperCase();
   const posGroup: PosGroup =
-    pg === "GK" || pg === "DEF" || pg === "MID" || pg === "FWD" ? (pg as PosGroup) : "MID";
+    rawGroup === "GK" || rawGroup === "DEF" || rawGroup === "MID" || rawGroup === "FWD"
+      ? (rawGroup as PosGroup)
+      : posGroupFromStr(p.position || "");
   return {
     id: String(p.id),
     name: p.name || p.shortName || "Player",
@@ -96,6 +142,7 @@ function toPlayer(p: any): Player {
     jersey: p.jersey ? String(p.jersey) : "",
     position: p.position || "",
     posGroup,
+    formationPlace: p.formationPlace,
     officialStarter: !!p.officialStarter,
   };
 }
@@ -104,29 +151,22 @@ function initSide(opt: any): SideState {
   const starters: Player[] = (opt.starters || []).map(toPlayer);
   const bench: Player[] = (opt.bench || []).map(toPlayer);
   const formation = opt.formation || "4-4-2";
-  const { slots } = buildSlots(formation, starters);
-  const benchCopy = [...bench];
-  slots.forEach((s) => {
-    if (!s.player && benchCopy.length) s.player = benchCopy.shift() as Player;
-  });
+  const { slots, bench: leftover } = buildSlots(formation, [...starters, ...bench]);
+  const benchFinal = [...leftover];
   return {
     teamName: opt.team || "",
     formation,
     mentality: "balanced",
     slots,
-    bench: benchCopy,
+    bench: benchFinal,
     source: opt.source || "none",
   };
 }
 
 function changeFormation(side: SideState, formation: string): SideState {
   const current = side.slots.map((s) => s.player).filter(Boolean) as Player[];
-  const { slots, bench: leftover } = buildSlots(formation, current);
-  const bench = [...side.bench];
-  slots.forEach((s) => {
-    if (!s.player && bench.length) s.player = bench.shift() as Player;
-  });
-  bench.push(...leftover);
+  const all = [...current, ...side.bench];
+  const { slots, bench } = buildSlots(formation, all);
   return { ...side, formation, slots, bench };
 }
 
@@ -177,10 +217,8 @@ export default function LineupLab({
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const todayMs = todayStart.getTime();
-
     const up: any[] = [];
     const pa: any[] = [];
-
     for (const p of predictions) {
       if (!p || !p.id || !p.home || !p.away) continue;
       const ts = new Date(p.kickoff || p.date || "").getTime();
@@ -188,14 +226,8 @@ export default function LineupLab({
       if (!isFinal && Number.isFinite(ts) && ts >= todayMs) up.push(p);
       else pa.push(p);
     }
-
-    up.sort((a, b) =>
-      String(a.kickoff || a.date || "").localeCompare(String(b.kickoff || b.date || ""))
-    );
-    pa.sort((a, b) =>
-      String(b.kickoff || b.date || "").localeCompare(String(a.kickoff || a.date || ""))
-    );
-
+    up.sort((a, b) => String(a.kickoff || a.date || "").localeCompare(String(b.kickoff || b.date || "")));
+    pa.sort((a, b) => String(b.kickoff || b.date || "").localeCompare(String(a.kickoff || a.date || "")));
     return { upcomingFixtures: up, pastFixtures: pa };
   }, [predictions]);
 
@@ -215,14 +247,8 @@ export default function LineupLab({
     );
   };
 
-  const filteredUpcoming = useMemo(
-    () => upcomingFixtures.filter(matchesSearch).slice(0, 80),
-    [upcomingFixtures, q]
-  );
-  const filteredPast = useMemo(
-    () => pastFixtures.filter(matchesSearch).slice(0, 40),
-    [pastFixtures, q]
-  );
+  const filteredUpcoming = useMemo(() => upcomingFixtures.filter(matchesSearch).slice(0, 80), [upcomingFixtures, q]);
+  const filteredPast = useMemo(() => pastFixtures.filter(matchesSearch).slice(0, 40), [pastFixtures, q]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -435,9 +461,7 @@ export default function LineupLab({
       );
     });
 
-    const benchGroups: Record<PosGroup, { p: Player; idx: number }[]> = {
-      GK: [], DEF: [], MID: [], FWD: [],
-    };
+    const benchGroups: Record<PosGroup, { p: Player; idx: number }[]> = { GK: [], DEF: [], MID: [], FWD: [] };
     side.bench.forEach((p, idx) => {
       benchGroups[p.posGroup].push({ p, idx });
     });
@@ -448,7 +472,7 @@ export default function LineupLab({
           <div>
             <div className="lab-team-name">{side.teamName}</div>
             <div className="lab-team-sub">
-              {side.source === "official" ? "Official XI available" : side.source === "last_match" ? "Projected XI from last match" : "No lineup data"}
+              {side.source === "official" ? "Official XI" : side.source === "last_match" ? "Previous squad (ESPN XI pending)" : side.source === "placeholder" ? "Standard 4-4-2 (ESPN XI pending)" : "No lineup data"}
             </div>
           </div>
           <div className="lab-controls">
@@ -487,11 +511,8 @@ export default function LineupLab({
                 <div className="lab-bench-label">{g}</div>
                 <div className="lab-bench-list">
                   {benchGroups[g].map(({ p, idx }) => {
-                    const isSel =
-                      selection &&
-                      selection.side === sideKey &&
-                      selection.kind === "bench" &&
-                      selection.index === idx;
+                    const isSel = selection && selection.side === sideKey && selection.kind === "bench" && selection.index === idx;
+                    const posLabel = p.position && p.position.toUpperCase() !== p.posGroup ? `${p.posGroup} ${p.position}` : p.posGroup;
                     return (
                       <button
                         key={`${sideKey}-bench-${idx}`}
@@ -500,7 +521,7 @@ export default function LineupLab({
                       >
                         <span className="lab-jersey">{p.jersey || "-"}</span>
                         <span>{lastName(p.shortName || p.name)}</span>
-                        <span className="lab-bench-pos">{p.position || p.posGroup}</span>
+                        <span className="lab-bench-pos">{posLabel}</span>
                       </button>
                     );
                   })}
@@ -538,7 +559,6 @@ export default function LineupLab({
             {filteredUpcoming.length === 0 && filteredPast.length === 0 && (
               <div className="empty">No fixtures match.</div>
             )}
-
             {filteredUpcoming.length > 0 && (
               <>
                 <div className="lab-section-label">Today &amp; upcoming ({filteredUpcoming.length})</div>
@@ -557,7 +577,6 @@ export default function LineupLab({
                 ))}
               </>
             )}
-
             {filteredPast.length > 0 && (
               <>
                 <div className="lab-section-label">Past fixtures ({filteredPast.length})</div>
@@ -581,25 +600,17 @@ export default function LineupLab({
 
         <div className="lab-main">
           {optionsLoading && <div className="empty">Loading squads and lineups...</div>}
-          {!optionsLoading && optionsError && (
-            <div className="empty">{optionsError}</div>
-          )}
+          {!optionsLoading && optionsError && <div className="empty">{optionsError}</div>}
 
           {!optionsLoading && !optionsError && sides && (
             <>
               <div className="lab-fixture-head">
                 <div>
-                  <div className="league-summary-name">
-                    {fixture ? `${leagueName(fixture.league)}` : ""}
-                  </div>
-                  <div className="lab-match-title">
-                    {fixture ? `${fixture.home} vs ${fixture.away}` : ""}
-                  </div>
+                  <div className="league-summary-name">{fixture ? leagueName(fixture.league) : ""}</div>
+                  <div className="lab-match-title">{fixture ? `${fixture.home} vs ${fixture.away}` : ""}</div>
                 </div>
                 <div className="lab-head-actions">
-                  {savedAvailable && (
-                    <button className="mini-add" onClick={loadSaved}>Load saved XI</button>
-                  )}
+                  {savedAvailable && <button className="mini-add" onClick={loadSaved}>Load saved XI</button>}
                   <button className="mini-add" onClick={resetOfficial}>Reset to default XI</button>
                 </div>
               </div>

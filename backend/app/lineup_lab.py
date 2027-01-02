@@ -52,19 +52,78 @@ def _fetch_summary(league: str, event_id: str):
         return None
 
 
+def _extract_pos_abbr(p) -> str:
+    pos = p.get("position")
+    if not pos:
+        athlete = p.get("athlete") or {}
+        pos = athlete.get("position")
+    if isinstance(pos, dict):
+        return str(pos.get("abbreviation") or pos.get("name") or "").upper().strip()
+    if isinstance(pos, str):
+        return pos.upper().strip()
+    return ""
+
+
 def _pos_group(pos: str) -> str:
     p = (pos or "").upper().strip()
     if not p:
-        return "MID"
-    if p in ("G", "GK", "GOALKEEPER") or "GOAL" in p:
+        return ""
+    if p in ("G", "GK", "GOALKEEPER", "KEEPER") or "GOAL" in p:
         return "GK"
-    if p in ("D", "DEF", "DEFENDER", "CB", "CD", "LCB", "RCB", "LB", "RB", "LWB", "RWB", "SW") or "BACK" in p or "DEF" in p:
+    if p in ("D", "DEF", "DEFENDER", "DF", "CB", "CD", "LCB", "RCB", "LB", "RB", "LWB", "RWB", "SW") or "BACK" in p or "DEF" in p:
         return "DEF"
-    if p in ("F", "FWD", "FORWARD", "ST", "CF", "SS", "LW", "RW", "LF", "RF", "W", "STRIKER", "FW") or "FOR" in p or "STRIK" in p or "WING" in p:
+    if p in ("F", "FWD", "FORWARD", "FW", "ST", "CF", "SS", "LW", "RW", "LF", "RF", "W", "STRIKER") or "FOR" in p or "STRIK" in p or "WING" in p or "ATTACK" in p:
         return "FWD"
-    if p in ("M", "MID", "MIDFIELDER", "CM", "DM", "CDM", "AM", "CAM", "LM", "RM", "LCM", "RCM", "LDM", "RDM", "LAM", "RAM") or "MID" in p:
+    if p in ("M", "MID", "MIDFIELDER", "MF", "CM", "DM", "CDM", "AM", "CAM", "LM", "RM", "LCM", "RCM", "LDM", "RDM", "LAM", "RAM") or "MID" in p:
         return "MID"
-    return "MID"
+    return ""
+
+
+def _parse_formation_counts(formation: str):
+    nums = [int(x) for x in re.findall(r"\d+", formation or "")]
+    if not nums:
+        return 4, 4, 2
+    if nums[0] == 1 and sum(nums) == 11:
+        nums = nums[1:]
+    if sum(nums) == 10:
+        d = nums[0]
+        f = nums[-1] if len(nums) > 1 else 2
+        m = 10 - d - f
+        if d >= 1 and f >= 1 and m >= 0:
+            return d, m, f
+    if len(nums) == 1:
+        d = nums[0]
+        f = 2
+        m = max(0, 10 - d - f)
+        return d, m, f
+    d = nums[0]
+    f = nums[-1]
+    m = max(0, 10 - d - f)
+    return d, m, f
+
+
+def _group_from_place(place: int, defc: int, midc: int, fwdc: int) -> str:
+    if place <= 1:
+        return "GK"
+    if place <= 1 + defc:
+        return "DEF"
+    if place <= 1 + defc + midc:
+        return "MID"
+    return "FWD"
+
+
+def _apply_formation_groups(starters, formation):
+    defc, midc, fwdc = _parse_formation_counts(formation)
+    has_places = any(
+        isinstance(p.get("formationPlace"), (int, str)) and str(p.get("formationPlace")).isdigit()
+        for p in starters
+    )
+    if has_places:
+        starters.sort(key=lambda x: int(str(x.get("formationPlace") or 99)) if str(x.get("formationPlace") or "").isdigit() else 99)
+        for idx, p in enumerate(starters):
+            place = int(str(p.get("formationPlace"))) if str(p.get("formationPlace") or "").isdigit() else idx + 1
+            p["posGroup"] = _group_from_place(place, defc, midc, fwdc)
+    return starters
 
 
 def _pick_roster(summary, side: str, team_name: str | None):
@@ -90,8 +149,8 @@ def _players_from_roster(roster):
         athlete = p.get("athlete") or {}
         name = athlete.get("displayName") or athlete.get("shortName") or "Player"
         pid = str(athlete.get("id") or p.get("jersey") or name)
-        pos_abbr = (p.get("position") or {}).get("abbreviation") or ""
-        pg = _pos_group(pos_abbr)
+        pos_abbr = _extract_pos_abbr(p)
+        pg = _pos_group(pos_abbr) or "MID"
         item = {
             "id": pid,
             "name": name,
@@ -108,7 +167,15 @@ def _players_from_roster(roster):
             starters.append(item)
         else:
             subs.append(item)
-    starters.sort(key=lambda x: x.get("formationPlace") or 99)
+
+    formation = roster.get("formation") or "4-4-2"
+    if starters:
+        _apply_formation_groups(starters, formation)
+    else:
+        starters = subs[:11]
+        subs = subs[11:]
+        _apply_formation_groups(starters, formation)
+
     return starters, subs
 
 
@@ -127,29 +194,28 @@ def _derive_formation(starters):
     return f"{d}-{m}-{f}"
 
 
-def _normalize_squad(starters, subs, formation):
-    starters = list(starters or [])
-    subs = list(subs or [])
-    if len(starters) >= 7:
-        while len(starters) < 11 and subs:
-            starters.append(subs.pop(0))
-        return starters, subs
-
-    pool = starters + subs
-    if not pool:
-        return [], []
-
-    order = {"GK": 0, "DEF": 1, "MID": 2, "FWD": 3}
-    pool.sort(
-        key=lambda p: (
-            order.get((p.get("posGroup") or "MID").upper(), 2),
-            p.get("formationPlace") or 99,
-        )
-    )
-    gks = [p for p in pool if (p.get("posGroup") or "").upper() == "GK"]
-    others = [p for p in pool if (p.get("posGroup") or "").upper() != "GK"]
-    ordered = gks[:1] + others
-    return ordered[:11], ordered[11:]
+def _placeholder_players(side: str):
+    groups = [
+        ("GK", 1), ("DEF", 2), ("DEF", 3), ("DEF", 4), ("DEF", 5),
+        ("MID", 6), ("MID", 7), ("MID", 8), ("MID", 9),
+        ("FWD", 10), ("FWD", 11),
+    ]
+    out = []
+    for idx, (pg, jersey) in enumerate(groups):
+        out.append({
+            "id": f"placeholder-{side}-{jersey}",
+            "name": "TBD",
+            "shortName": "TBD",
+            "jersey": str(jersey),
+            "position": pg,
+            "posGroup": pg,
+            "formationPlace": idx + 1,
+            "officialStarter": True,
+            "subbedIn": False,
+            "subbedOut": False,
+            "placeholder": True,
+        })
+    return out
 
 
 def _last_match_side(db: Session, team: str):
@@ -174,14 +240,13 @@ def _last_match_side(db: Session, team: str):
     if not roster:
         return None
     starters, subs = _players_from_roster(roster)
-    formation = roster.get("formation") or _derive_formation(starters)
-    starters, subs = _normalize_squad(starters, subs, formation)
     if not starters:
         return None
+    formation = roster.get("formation") or _derive_formation(starters)
     return {
         "team": team,
         "source": "last_match",
-        "formation": formation or "4-4-2",
+        "formation": formation,
         "starters": starters,
         "bench": subs,
     }
@@ -194,13 +259,12 @@ def _side_data(db: Session, fixture: Fixture, side: str):
 
     if roster:
         starters, subs = _players_from_roster(roster)
-        formation = roster.get("formation") or _derive_formation(starters)
-        starters, subs = _normalize_squad(starters, subs, formation)
         if starters:
+            formation = roster.get("formation") or _derive_formation(starters)
             return {
                 "team": team,
                 "source": "official",
-                "formation": formation or "4-4-2",
+                "formation": formation,
                 "starters": starters,
                 "bench": subs,
             }
@@ -285,18 +349,8 @@ def _grid_probs(lh: float, la: float):
 
 
 def _parse_formation(formation: str):
-    nums = [int(x) for x in re.findall(r"\d+", formation or "")]
-    if not nums:
-        return 4, 4, 2
-    if len(nums) == 1:
-        d = nums[0]
-        f = 2
-        m = max(0, 10 - d - f)
-        return d, m, f
-    d = nums[0]
-    f = nums[-1]
-    m = max(0, 10 - d - f)
-    return d, m, f
+    defc, midc, fwdc = _parse_formation_counts(formation)
+    return defc, midc, fwdc
 
 
 def _tactical_profile(defc: int, midc: int, fwdc: int, att_q: float, mid_q: float, def_q: float, gk_q: float, mentality: str):
