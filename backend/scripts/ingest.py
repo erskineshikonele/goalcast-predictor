@@ -13,21 +13,18 @@ DAYS_BACK = int(os.getenv("INGEST_DAYS_BACK", "400"))
 
 
 def ensure_schema():
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        conn.execute(text(
-            "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_home DOUBLE PRECISION"
-        ))
-        conn.execute(text(
-            "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_away DOUBLE PRECISION"
-        ))
-        rows = conn.execute(text(
-            "SELECT column_name FROM information_schema.columns "
-            "WHERE table_name = 'predictions' AND column_name IN ('lambda_home', 'lambda_away')"
-        )).fetchall()
-    cols = [r[0] for r in rows]
-    print(f"[schema] lambda columns present: {cols}", flush=True)
-    if "lambda_home" not in cols or "lambda_away" not in cols:
-        raise RuntimeError("lambda_home / lambda_away could not be added to predictions table")
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_home DOUBLE PRECISION"
+            ))
+            conn.execute(text(
+                "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_away DOUBLE PRECISION"
+            ))
+        print("[schema] lambda columns ensured", flush=True)
+    except Exception as e:
+        print(f"[schema] migration failed: {e}", flush=True)
+        raise
 
 
 def main():
