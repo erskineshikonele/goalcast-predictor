@@ -1167,7 +1167,7 @@ button{font:inherit;color:inherit}
    MOBILE APP SHELL (Flashscore-inspired)
    ============================================================ */
 .mobile-only { display: none; }
-.desktop-only { display: block; }
+
 
 @media (max-width: 900px) {
   .desktop-only { display: none !important; }
@@ -1490,3 +1490,4 @@ button{font:inherit;color:inherit}
   .mobile-table-pills::-webkit-scrollbar { display: none; }
   .mobile-table-pills .filter-pill { flex-shrink: 0; }
 }
+
