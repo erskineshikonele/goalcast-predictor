@@ -38,6 +38,19 @@ def _placeholder_side(team_name: str, side: str, formation: str = "4-4-2"):
     }
 
 
+def _pos_group_util(pos):
+    p = (pos or "").upper().strip()
+    if not p:
+        return "MID"
+    if p in ("G", "GK", "GOALKEEPER") or "GOAL" in p:
+        return "GK"
+    if p in ("D", "DEF", "DEFENDER", "CB", "CD", "LCB", "RCB", "LB", "RB", "LWB", "RWB", "SW") or "BACK" in p or "DEF" in p:
+        return "DEF"
+    if p in ("F", "FWD", "FORWARD", "ST", "CF", "SS", "LW", "RW", "LF", "RF", "W", "STRIKER", "FW") or "FOR" in p or "STRIK" in p or "WING" in p:
+        return "FWD"
+    return "MID"
+
+
 def _side_from_roster(r):
     players = r.get("roster") or []
     starters, subs = [], []
@@ -49,6 +62,7 @@ def _side_from_roster(r):
             "shortName": athlete.get("shortName") or athlete.get("displayName"),
             "jersey": p.get("jersey"),
             "position": (p.get("position") or {}).get("abbreviation"),
+            "posGroup": _pos_group_util((p.get("position") or {}).get("abbreviation")),
             "formationPlace": p.get("formationPlace"),
             "starter": bool(p.get("starter")),
             "subbedIn": bool(p.get("subbedIn")),
@@ -56,6 +70,21 @@ def _side_from_roster(r):
             "officialStarter": bool(p.get("starter")),
         }
         (starters if item["starter"] else subs).append(item)
+
+    if not starters and subs:
+        order = {"GK": 0, "DEF": 1, "MID": 2, "FWD": 3}
+        subs.sort(
+            key=lambda p: (
+                order.get((p.get("posGroup") or "MID").upper(), 2),
+                p.get("formationPlace") or 99,
+            )
+        )
+        gks = [p for p in subs if (p.get("posGroup") or "").upper() == "GK"]
+        others = [p for p in subs if (p.get("posGroup") or "").upper() != "GK"]
+        ordered = gks[:1] + others
+        starters = ordered[:11]
+        subs = ordered[11:]
+
     starters.sort(key=lambda x: x.get("formationPlace") or 99)
     return {
         "teamId": (r.get("team") or {}).get("id"),

@@ -127,67 +127,95 @@ def _derive_formation(starters):
     return f"{d}-{m}-{f}"
 
 
+def _normalize_squad(starters, subs, formation):
+    starters = list(starters or [])
+    subs = list(subs or [])
+    if len(starters) >= 7:
+        while len(starters) < 11 and subs:
+            starters.append(subs.pop(0))
+        return starters, subs
+
+    pool = starters + subs
+    if not pool:
+        return [], []
+
+    order = {"GK": 0, "DEF": 1, "MID": 2, "FWD": 3}
+    pool.sort(
+        key=lambda p: (
+            order.get((p.get("posGroup") or "MID").upper(), 2),
+            p.get("formationPlace") or 99,
+        )
+    )
+    gks = [p for p in pool if (p.get("posGroup") or "").upper() == "GK"]
+    others = [p for p in pool if (p.get("posGroup") or "").upper() != "GK"]
+    ordered = gks[:1] + others
+    return ordered[:11], ordered[11:]
+
+
+def _last_match_side(db: Session, team: str):
+    if not team:
+        return None
+    last = (
+        db.query(Fixture)
+        .filter(
+            Fixture.home_goals.isnot(None),
+            Fixture.away_goals.isnot(None),
+            ((Fixture.home_team == team) | (Fixture.away_team == team)),
+        )
+        .order_by(Fixture.date.desc())
+        .limit(1)
+        .first()
+    )
+    if not last:
+        return None
+    side = "home" if last.home_team == team else "away"
+    summ = _fetch_summary(last.league_slug, last.external_id)
+    roster = _pick_roster(summ, side, team)
+    if not roster:
+        return None
+    starters, subs = _players_from_roster(roster)
+    formation = roster.get("formation") or _derive_formation(starters)
+    starters, subs = _normalize_squad(starters, subs, formation)
+    if not starters:
+        return None
+    return {
+        "team": team,
+        "source": "last_match",
+        "formation": formation or "4-4-2",
+        "starters": starters,
+        "bench": subs,
+    }
+
+
 def _side_data(db: Session, fixture: Fixture, side: str):
     team = fixture.home_team if side == "home" else fixture.away_team
     summary = _fetch_summary(fixture.league_slug, fixture.external_id)
     roster = _pick_roster(summary, side, team)
-    source = "official" if roster else "none"
 
-    if not roster and team:
-        last = (
-            db.query(Fixture)
-            .filter(
-                Fixture.home_goals.isnot(None),
-                Fixture.away_goals.isnot(None),
-                ((Fixture.home_team == team) | (Fixture.away_team == team)),
-            )
-            .order_by(Fixture.date.desc())
-            .limit(1)
-            .first()
-        )
-        if last:
-            summ2 = _fetch_summary(last.league_slug, last.external_id)
-            side2 = "home" if last.home_team == team else "away"
-            roster = _pick_roster(summ2, side2, team)
-            if roster:
-                source = "last_match"
+    if roster:
+        starters, subs = _players_from_roster(roster)
+        formation = roster.get("formation") or _derive_formation(starters)
+        starters, subs = _normalize_squad(starters, subs, formation)
+        if starters:
+            return {
+                "team": team,
+                "source": "official",
+                "formation": formation or "4-4-2",
+                "starters": starters,
+                "bench": subs,
+            }
 
-    if not roster:
-        slot_groups = [
-            ("GK", 1), ("DEF", 2), ("DEF", 3), ("DEF", 4), ("DEF", 5),
-            ("MID", 6), ("MID", 7), ("MID", 8), ("MID", 9),
-            ("FWD", 10), ("FWD", 11),
-        ]
-        starters = []
-        for idx, (pg, jersey) in enumerate(slot_groups):
-            starters.append({
-                "id": f"placeholder-{side}-{jersey}",
-                "name": "TBD",
-                "shortName": "TBD",
-                "jersey": str(jersey),
-                "position": pg,
-                "posGroup": pg,
-                "formationPlace": idx + 1,
-                "officialStarter": True,
-                "subbedIn": False,
-                "subbedOut": False,
-            })
-        return {
-            "team": team,
-            "source": "placeholder",
-            "formation": "4-4-2",
-            "starters": starters,
-            "bench": [],
-        }
+    prev = _last_match_side(db, team)
+    if prev:
+        return prev
 
-    starters, subs = _players_from_roster(roster)
-    formation = roster.get("formation") or _derive_formation(starters)
+    starters = _placeholder_players(side)
     return {
         "team": team,
-        "source": source,
-        "formation": formation,
+        "source": "placeholder",
+        "formation": "4-4-2",
         "starters": starters,
-        "bench": subs,
+        "bench": [],
     }
 
 

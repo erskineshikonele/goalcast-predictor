@@ -1138,3 +1138,26 @@ button{font:inherit;color:inherit}
   letter-spacing: 0.6px;
   color: var(--muted);
 }
+
+
+/* --- Clearer bench position badges --- */
+.lab-bench-pos {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--green);
+  background: rgba(20, 220, 75, 0.12);
+  border: 1px solid rgba(20, 220, 75, 0.35);
+  border-radius: 3px;
+  padding: 1px 4px;
+  white-space: nowrap;
+}
+.fs-sub-pos {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--green);
+  background: rgba(20, 220, 75, 0.12);
+  border: 1px solid rgba(20, 220, 75, 0.3);
+  border-radius: 3px;
+  padding: 1px 4px;
+  white-space: nowrap;
+}
