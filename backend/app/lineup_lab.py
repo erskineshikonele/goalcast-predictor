@@ -112,20 +112,6 @@ def _group_from_place(place: int, defc: int, midc: int, fwdc: int) -> str:
     return "FWD"
 
 
-def _apply_formation_groups(starters, formation):
-    defc, midc, fwdc = _parse_formation_counts(formation)
-    has_places = any(
-        isinstance(p.get("formationPlace"), (int, str)) and str(p.get("formationPlace")).isdigit()
-        for p in starters
-    )
-    if has_places:
-        starters.sort(key=lambda x: int(str(x.get("formationPlace") or 99)) if str(x.get("formationPlace") or "").isdigit() else 99)
-        for idx, p in enumerate(starters):
-            place = int(str(p.get("formationPlace"))) if str(p.get("formationPlace") or "").isdigit() else idx + 1
-            p["posGroup"] = _group_from_place(place, defc, midc, fwdc)
-    return starters
-
-
 def _pick_roster(summary, side: str, team_name: str | None):
     if not summary:
         return None
@@ -169,12 +155,9 @@ def _players_from_roster(roster):
             subs.append(item)
 
     formation = roster.get("formation") or "4-4-2"
-    if starters:
-        _apply_formation_groups(starters, formation)
-    else:
+    if not starters and subs:
         starters = subs[:11]
         subs = subs[11:]
-        _apply_formation_groups(starters, formation)
 
     return starters, subs
 
