@@ -173,31 +173,56 @@ export default function LineupLab({
   const [saveMsg, setSaveMsg] = useState("");
   const [savedAvailable, setSavedAvailable] = useState<any>(null);
 
-  const sorted = useMemo(() => {
-    return [...predictions].sort((a, b) =>
+  const { upcomingFixtures, pastFixtures } = useMemo(() => {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayMs = todayStart.getTime();
+
+    const up: any[] = [];
+    const pa: any[] = [];
+
+    for (const p of predictions) {
+      if (!p || !p.id || !p.home || !p.away) continue;
+      const ts = new Date(p.kickoff || p.date || "").getTime();
+      const isFinal = String(p.status || "").toLowerCase() === "final";
+      if (!isFinal && Number.isFinite(ts) && ts >= todayMs) up.push(p);
+      else pa.push(p);
+    }
+
+    up.sort((a, b) =>
       String(a.kickoff || a.date || "").localeCompare(String(b.kickoff || b.date || ""))
     );
+    pa.sort((a, b) =>
+      String(b.kickoff || b.date || "").localeCompare(String(a.kickoff || a.date || ""))
+    );
+
+    return { upcomingFixtures: up, pastFixtures: pa };
   }, [predictions]);
 
   useEffect(() => {
-    if (!selectedId && sorted.length > 0) {
-      setSelectedId(String(sorted[0].id));
-    }
-  }, [sorted, selectedId]);
+    if (selectedId) return;
+    const first = upcomingFixtures[0] || pastFixtures[0];
+    if (first) setSelectedId(String(first.id));
+  }, [upcomingFixtures, pastFixtures, selectedId]);
 
-  const filteredFixtures = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const base = sorted.filter((p) => p && p.id && p.home && p.away);
-    const list = q
-      ? base.filter(
-          (p) =>
-            String(p.home).toLowerCase().includes(q) ||
-            String(p.away).toLowerCase().includes(q) ||
-            leagueName(p.league).toLowerCase().includes(q)
-        )
-      : base;
-    return list.slice(0, 80);
-  }, [sorted, search]);
+  const q = search.trim().toLowerCase();
+  const matchesSearch = (p: any) => {
+    if (!q) return true;
+    return (
+      String(p.home).toLowerCase().includes(q) ||
+      String(p.away).toLowerCase().includes(q) ||
+      leagueName(p.league).toLowerCase().includes(q)
+    );
+  };
+
+  const filteredUpcoming = useMemo(
+    () => upcomingFixtures.filter(matchesSearch).slice(0, 80),
+    [upcomingFixtures, q]
+  );
+  const filteredPast = useMemo(
+    () => pastFixtures.filter(matchesSearch).slice(0, 40),
+    [pastFixtures, q]
+  );
 
   useEffect(() => {
     if (!selectedId) return;
@@ -510,22 +535,47 @@ export default function LineupLab({
             onChange={(e) => setSearch(e.target.value)}
           />
           <div className="lab-fixture-list">
-            {filteredFixtures.length === 0 && (
-              <div className="empty">No upcoming fixtures with predictions found.</div>
+            {filteredUpcoming.length === 0 && filteredPast.length === 0 && (
+              <div className="empty">No fixtures match.</div>
             )}
-            {filteredFixtures.map((p: any) => (
-              <button
-                key={p.id}
-                className={`lab-fixture ${selectedId === String(p.id) ? "active" : ""}`}
-                onClick={() => setSelectedId(String(p.id))}
-              >
-                <span className="lab-fixture-league">{leagueName(p.league)}</span>
-                <span className="lab-fixture-teams">{p.home} vs {p.away}</span>
-                <span className="lab-fixture-date">
-                  {p.kickoff ? String(p.kickoff).slice(0, 16).replace("T", " ") : p.date}
-                </span>
-              </button>
-            ))}
+
+            {filteredUpcoming.length > 0 && (
+              <>
+                <div className="lab-section-label">Today &amp; upcoming ({filteredUpcoming.length})</div>
+                {filteredUpcoming.map((p: any) => (
+                  <button
+                    key={p.id}
+                    className={`lab-fixture ${selectedId === String(p.id) ? "active" : ""}`}
+                    onClick={() => setSelectedId(String(p.id))}
+                  >
+                    <span className="lab-fixture-league">{leagueName(p.league)}</span>
+                    <span className="lab-fixture-teams">{p.home} vs {p.away}</span>
+                    <span className="lab-fixture-date">
+                      {p.kickoff ? String(p.kickoff).slice(0, 16).replace("T", " ") : p.date}
+                    </span>
+                  </button>
+                ))}
+              </>
+            )}
+
+            {filteredPast.length > 0 && (
+              <>
+                <div className="lab-section-label">Past fixtures ({filteredPast.length})</div>
+                {filteredPast.map((p: any) => (
+                  <button
+                    key={p.id}
+                    className={`lab-fixture ${selectedId === String(p.id) ? "active" : ""}`}
+                    onClick={() => setSelectedId(String(p.id))}
+                  >
+                    <span className="lab-fixture-league">{leagueName(p.league)}</span>
+                    <span className="lab-fixture-teams">{p.home} vs {p.away}</span>
+                    <span className="lab-fixture-date">
+                      {p.kickoff ? String(p.kickoff).slice(0, 16).replace("T", " ") : p.date}
+                    </span>
+                  </button>
+                ))}
+              </>
+            )}
           </div>
         </div>
 
