@@ -1058,3 +1058,8 @@ app.include_router(lineup_lab_router)
 with engine.begin() as _gc_conn:
     _gc_conn.execute(_gc_text("ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_home DOUBLE PRECISION"))
     _gc_conn.execute(_gc_text("ALTER TABLE predictions ADD COLUMN IF NOT EXISTS lambda_away DOUBLE PRECISION"))
+
+
+# ---------- Lineup Lab router ----------
+from .lineup_lab import router as lineup_lab_router
+app.include_router(lineup_lab_router)
