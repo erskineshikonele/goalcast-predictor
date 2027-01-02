@@ -619,83 +619,8 @@ def live(db: Session = Depends(get_db)):
 
 @app.get("/lineups/{event_id}")
 def lineups(event_id: str, league: str = "auto", db: Session = Depends(get_db)):
-    f = db.query(Fixture).filter_by(external_id=event_id).first()
-    if not league or league == "auto":
-        league = f.league_slug if f else "eng.1"
-
-    url = f"{ESPN_BASE}/{league}/summary"
-    injuries_home = []
-    injuries_away = []
-    try:
-        r = httpx.get(url, params={"event": event_id}, timeout=20)
-        r.raise_for_status()
-        data = r.json()
-    except Exception as e:
-        return {"available": False, "error": str(e), "home": None, "away": None}
-
-    for inj in data.get("injuries") or []:
-        team_name = ((inj.get("team") or {}).get("displayName") or "").lower()
-        athlete = (inj.get("athlete") or {}).get("displayName") or "Unknown"
-        status = inj.get("status") or "Out"
-        entry = {"player": athlete, "status": status, "detail": inj.get("details") or inj.get("type") or ""}
-        if f and f.away_team and f.away_team.lower() in team_name:
-            injuries_away.append(entry)
-        else:
-            injuries_home.append(entry)
-
-    rosters = data.get("rosters") or []
-    if not rosters:
-        return {
-            "available": False,
-            "lineup_status": "Not released yet",
-            "injuries_home": injuries_home,
-            "injuries_away": injuries_away,
-            "confidence_impact": -0.03 * (len(injuries_home) + len(injuries_away)),
-            "home": None,
-            "away": None,
-        }
-
-    def build_side(r):
-        players = r.get("roster") or []
-        starters, subs = [], []
-        for p in players:
-            athlete = p.get("athlete") or {}
-            item = {
-                "id": athlete.get("id") or f"{athlete.get('displayName')}-{p.get('jersey')}",
-                "name": athlete.get("displayName"),
-                "shortName": athlete.get("shortName") or athlete.get("displayName"),
-                "jersey": p.get("jersey"),
-                "position": (p.get("position") or {}).get("abbreviation"),
-                "formationPlace": p.get("formationPlace"),
-                "starter": bool(p.get("starter")),
-                "subbedIn": bool(p.get("subbedIn")),
-                "subbedOut": bool(p.get("subbedOut")),
-            }
-            (starters if item["starter"] else subs).append(item)
-        starters.sort(key=lambda x: x.get("formationPlace") or 99)
-        return {
-            "teamId": (r.get("team") or {}).get("id"),
-            "teamName": (r.get("team") or {}).get("displayName"),
-            "homeAway": r.get("homeAway"),
-            "formation": r.get("formation"),
-            "starters": starters,
-            "substitutes": subs,
-        }
-
-    sides = [build_side(r) for r in rosters]
-    home = next((s for s in sides if s.get("homeAway") == "home"), None)
-    away = next((s for s in sides if s.get("homeAway") == "away"), None)
-    avail = bool(home and away and home["starters"] and away["starters"])
-    inj_count = len(injuries_home) + len(injuries_away)
-    return {
-        "available": avail,
-        "lineup_status": "Confirmed" if avail else "Expected soon",
-        "injuries_home": injuries_home,
-        "injuries_away": injuries_away,
-        "confidence_impact": round(-0.025 * inj_count + (0.02 if avail else 0.0), 3),
-        "home": home,
-        "away": away,
-    }
+    from .lineups_util import lineups_payload
+    return lineups_payload(db, event_id, league)
 
 
 @app.post("/picks")

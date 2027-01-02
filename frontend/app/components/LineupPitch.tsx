@@ -167,7 +167,11 @@ export default function LineupPitch({ home, away }: { home?: any; away?: any }) 
   };
 
   const renderPlayer = (p: any, x: number, y: number, key: string) => (
-    <div className="fs-player" style={{ left: `${x}%`, top: `${y}%` }} key={key}>
+    <div
+      className={`fs-player ${p.placeholder ? "placeholder" : ""}`}
+      style={{ left: `${x}%`, top: `${y}%` }}
+      key={key}
+    >
       <div className="fs-shirt">{p.jersey || ""}</div>
       <div className="fs-name" title={p.name}>{lastName(p.shortName || p.name || "")}</div>
     </div>
@@ -198,10 +202,14 @@ export default function LineupPitch({ home, away }: { home?: any; away?: any }) 
       <div className="fs-pitch-head">
         <div className="fs-team-head">
           <span className="fs-team-name">{home?.teamName}</span>
+          {home?.source === "last_match" && <span className="fs-source-badge">PROJECTED</span>}
+          {home?.source === "placeholder" && <span className="fs-source-badge tbd">TBD</span>}
           {home?.formation && <span className="fs-formation">{home.formation}</span>}
         </div>
         <div className="fs-team-head away">
           {away?.formation && <span className="fs-formation">{away.formation}</span>}
+          {away?.source === "last_match" && <span className="fs-source-badge">PROJECTED</span>}
+          {away?.source === "placeholder" && <span className="fs-source-badge tbd">TBD</span>}
           <span className="fs-team-name">{away?.teamName}</span>
         </div>
       </div>

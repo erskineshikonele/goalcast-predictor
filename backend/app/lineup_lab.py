@@ -153,11 +153,30 @@ def _side_data(db: Session, fixture: Fixture, side: str):
                 source = "last_match"
 
     if not roster:
+        slot_groups = [
+            ("GK", 1), ("DEF", 2), ("DEF", 3), ("DEF", 4), ("DEF", 5),
+            ("MID", 6), ("MID", 7), ("MID", 8), ("MID", 9),
+            ("FWD", 10), ("FWD", 11),
+        ]
+        starters = []
+        for idx, (pg, jersey) in enumerate(slot_groups):
+            starters.append({
+                "id": f"placeholder-{side}-{jersey}",
+                "name": "TBD",
+                "shortName": "TBD",
+                "jersey": str(jersey),
+                "position": pg,
+                "posGroup": pg,
+                "formationPlace": idx + 1,
+                "officialStarter": True,
+                "subbedIn": False,
+                "subbedOut": False,
+            })
         return {
             "team": team,
-            "source": "none",
+            "source": "placeholder",
             "formation": "4-4-2",
-            "starters": [],
+            "starters": starters,
             "bench": [],
         }
 
