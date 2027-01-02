@@ -1433,3 +1433,60 @@ button{font:inherit;color:inherit}
     color: #fff;
   }
 }
+
+
+/* --- Mobile layout fixes --- */
+@media (max-width: 900px) {
+  .body { display: block; }
+  .main { width: 100%; }
+
+  .mob-comp-all {
+    width: 100%;
+    border: none;
+    border-bottom: 1px solid #102a35;
+    background: #09181f;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mob-comp-all:active { background: #0f2b36; }
+
+  .mobile-mode-toggle {
+    display: flex;
+    gap: 6px;
+    padding: 10px 12px;
+    background: #07131a;
+    border-bottom: 1px solid #102a35;
+  }
+  .mobile-mode-btn {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #173642;
+    background: #0b1f29;
+    color: #8fa6b2;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .mobile-mode-btn.active {
+    background: rgba(20, 220, 75, 0.14);
+    border-color: rgba(20, 220, 75, 0.5);
+    color: var(--green);
+  }
+
+  .mobile-table-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 10px 12px;
+    background: #09181f;
+    border-bottom: 1px solid #102a35;
+  }
+  .mobile-table-pills::-webkit-scrollbar { display: none; }
+  .mobile-table-pills .filter-pill { flex-shrink: 0; }
+}

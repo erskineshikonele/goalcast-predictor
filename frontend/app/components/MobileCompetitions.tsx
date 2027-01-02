@@ -8,14 +8,18 @@ export default function MobileCompetitions({
   allCount,
   liveTotal,
   onSelectLeague,
+  onAllGames,
 }: {
   leagues: Record<string, number>;
   liveCounts: Record<string, number>;
   allCount: number;
   liveTotal: number;
   onSelectLeague: (slug: string) => void;
+  onAllGames: () => void;
 }) {
-  const topList = Array.from(new Set([...PINNED, ...TOP_5])).filter((s) => (leagues[s] || 0) > 0 || PINNED.includes(s));
+  const topList = Array.from(new Set([...PINNED, ...TOP_5])).filter(
+    (s) => (leagues[s] || 0) > 0 || PINNED.includes(s)
+  );
   const others = Object.keys(leagues).filter((s) => !topList.includes(s));
 
   const grouped: Record<string, string[]> = {};
@@ -26,7 +30,7 @@ export default function MobileCompetitions({
   });
   const countries = Object.keys(grouped).sort();
 
-  const renderRow = (slug: string, isFavourite: boolean) => {
+  const renderRow = (slug: string) => {
     const count = leagues[slug] || 0;
     const liveN = liveCounts[slug] || 0;
     return (
@@ -48,21 +52,19 @@ export default function MobileCompetitions({
 
   return (
     <div className="mob-comp-wrap">
-      <div className="mob-comp-all">
-        <div className="mob-comp-all-left">
+      <button className="mob-comp-all" onClick={onAllGames}>
+        <span className="mob-comp-all-left">
           <span className="mob-all-icon">{"\u2630"}</span>
           <span className="mob-comp-name">All games</span>
-        </div>
-        <div className="mob-comp-right">
+        </span>
+        <span className="mob-comp-right">
           {liveTotal > 0 && <span className="mob-live-pill">{liveTotal}</span>}
           <span className="mob-comp-count">{allCount}</span>
-        </div>
-      </div>
+        </span>
+      </button>
 
       <div className="mob-comp-section">FAVOURITE COMPETITIONS</div>
-      <div className="mob-comp-list">
-        {topList.map((slug) => renderRow(slug, true))}
-      </div>
+      <div className="mob-comp-list">{topList.map((slug) => renderRow(slug))}</div>
 
       {countries.length > 0 && (
         <>
@@ -70,7 +72,7 @@ export default function MobileCompetitions({
           {countries.map((c) => (
             <div key={c} className="mob-country-group">
               <div className="mob-country-label">{c}</div>
-              {grouped[c].sort().map((slug) => renderRow(slug, false))}
+              {grouped[c].sort().map((slug) => renderRow(slug))}
             </div>
           ))}
         </>
