@@ -14,6 +14,8 @@ import TopValueStrip from "./components/TopValueStrip";
 import BetSlip from "./components/BetSlip";
 import NotificationsBell from "./components/NotificationsBell";
 import LineupLab from "./components/LineupLab";
+import MobileBottomNav from "./components/MobileBottomNav";
+import MobileCompetitions from "./components/MobileCompetitions";
 import { leagueName, TOP_5 } from "./lib/leagues";
 import type { SlipLeg } from "./lib/slip";
 
@@ -22,12 +24,27 @@ type TopTab = "matches" | "tables" | "lineup" | "leaderboard" | "model";
 const TOP_TABS: TopTab[] = ["matches", "tables", "lineup", "leaderboard", "model"];
 type MatchSubTab = "live" | "upcoming" | "results";
 type UpcomingFilter = "all" | "predicted" | "value";
+type MobileTab = "predictions" | "live" | "lab" | "leagues" | "more";
 type User = { id?: number; name: string; email: string };
 type AuthPayload = { token: string; user: User };
 
 function csvCell(v: any) {
   const s = v == null ? "" : String(v);
   return s.includes(",") || s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function mobDateLabel(d: string) {
+  const dt = new Date(d + "T00:00:00");
+  const today = new Date();
+  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const t1 = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+  const diff = Math.round((t1.getTime() - t0.getTime()) / 86400000);
+  const day = dt.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase();
+  const dm = `${String(dt.getDate()).padStart(2, "0")}.${String(dt.getMonth() + 1).padStart(2, "0")}`;
+  if (diff === 0) return `TODAY ${dm}`;
+  if (diff === 1) return `TOMORROW ${dm}`;
+  if (diff === -1) return `YESTERDAY ${dm}`;
+  return `${day} ${dm}`;
 }
 
 export default function Home() {
@@ -51,6 +68,10 @@ export default function Home() {
   const [leagueView, setLeagueView] = useState<"matches" | "table">("matches");
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Mobile app state
+  const [mobileTab, setMobileTab] = useState<MobileTab>("predictions");
+  const [mobileMoreView, setMobileMoreView] = useState<"menu" | "leaderboard" | "model">("menu");
 
   const [slideDir, setSlideDir] = useState<"left" | "right">("left");
   const [slideKey, setSlideKey] = useState(0);
@@ -234,6 +255,14 @@ export default function Home() {
     return m;
   }, [predictions, next, results, live, allLeagues]);
 
+  const liveByLeague = useMemo(() => {
+    const m: Record<string, number> = {};
+    live.forEach((p: any) => {
+      if (p?.league) m[p.league] = (m[p.league] || 0) + 1;
+    });
+    return m;
+  }, [live]);
+
   const leagueFiltered = useMemo(() => {
     return matchSource.filter((p: any) => !selectedLeague || p.league === selectedLeague);
   }, [matchSource, selectedLeague]);
@@ -246,6 +275,16 @@ export default function Home() {
     });
     return Array.from(s).sort();
   }, [leagueFiltered]);
+
+  const mobileDates = useMemo(() => {
+    const base = matchSub === "live" ? live : predictions;
+    const s = new Set<string>();
+    base.forEach((p: any) => {
+      const d = (p.date || "").slice(0, 10);
+      if (d) s.add(d);
+    });
+    return Array.from(s).sort().slice(0, 10);
+  }, [matchSub, live, predictions]);
 
   const filtered = useMemo(() => {
     return leagueFiltered.filter((p: any) => {
@@ -294,6 +333,26 @@ export default function Home() {
     URL.revokeObjectURL(url);
   }
 
+  const handleMobileTab = (tab: MobileTab) => {
+    setMobileTab(tab);
+    if (tab === "predictions") {
+      setTopTab("matches");
+      setMatchSub("upcoming");
+      setUpcomingFilter("predicted");
+    } else if (tab === "live") {
+      setTopTab("matches");
+      setMatchSub("live");
+    } else if (tab === "lab") {
+      setTopTab("lineup");
+    } else if (tab === "leagues") {
+      setTopTab("matches");
+      setMatchSub("upcoming");
+      setSelectedLeague(null);
+    } else if (tab === "more") {
+      setMobileMoreView("menu");
+    }
+  };
+
   if (!authChecked) {
     return (
       <div className="auth-splash">
@@ -313,13 +372,10 @@ export default function Home() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
+      {/* Desktop topbar */}
+      <header className="topbar desktop-only">
         <div className="topbar-left">
-          <button
-            className="menu-btn"
-            aria-label="Open menu"
-            onClick={() => setSidebarOpen(true)}
-          >
+          <button className="menu-btn" aria-label="Open menu" onClick={() => setSidebarOpen(true)}>
             {"\u2630"}
           </button>
           <Logo size={32} subtitle={false} />
@@ -349,7 +405,22 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="subbar">
+      {/* Mobile app topbar */}
+      <header className="mobile-topbar mobile-only">
+        <div className="mobile-brand">
+          <Logo size={28} subtitle={false} />
+          <span className="mobile-sport-label">Football {"\u25BE"}</span>
+        </div>
+        <div className="mobile-top-actions">
+          <NotificationsBell token={token} />
+          <button className="mobile-more-btn" onClick={() => handleMobileTab("more")}>
+            <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Desktop subbar */}
+      <div className="subbar desktop-only">
         <div className="subbar-label">SOCCER</div>
         <button className="slide-arrow" onClick={() => stepTopTab(-1)}>&lt;</button>
         <button className={`sub-tab ${topTab === "matches" ? "active" : ""}`} onClick={() => switchTopTab("matches")}>
@@ -372,7 +443,7 @@ export default function Home() {
       </div>
 
       <div className="body">
-        <div className={`sidebar-drawer ${sidebarOpen ? "open" : ""}`}>
+        <div className={`sidebar-drawer desktop-only ${sidebarOpen ? "open" : ""}`}>
           <Sidebar
             leagues={leagueCounts}
             selected={selectedLeague}
@@ -386,9 +457,29 @@ export default function Home() {
             onToggleFavoriteTeam={toggleFavTeam}
           />
         </div>
-        {sidebarOpen && (
-          <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
+        {sidebarOpen && <div className="sidebar-backdrop desktop-only" onClick={() => setSidebarOpen(false)} />}
+
+        {/* Mobile Flashscore-style date strip */}
+        {mobileTab === "predictions" && (
+          <div className="mobile-date-strip mobile-only">
+            <button
+              className={`mobile-date-tab ${selectedDate === null ? "active" : ""}`}
+              onClick={() => setSelectedDate(null)}
+            >
+              ALL
+            </button>
+            {mobileDates.map((d) => (
+              <button
+                key={d}
+                className={`mobile-date-tab ${selectedDate === d ? "active" : ""}`}
+                onClick={() => setSelectedDate(d)}
+              >
+                {mobDateLabel(d)}
+              </button>
+            ))}
+          </div>
         )}
+
         <main
           className={`main ${topTab === "matches" && matchSub === "live" ? "live-mode" : ""}`}
           onTouchStart={(e) => { touchStartX.current = e.touches[0].clientX; }}
@@ -399,145 +490,303 @@ export default function Home() {
             touchStartX.current = null;
           }}
         >
-          {topTab === "matches" && (
-            <>
-              <div className="match-subbar">
-                {selectedLeague ? (
-                  <div className="league-view-toggle">
+          {/* ===== MOBILE VIEWS ===== */}
+          <div className="mobile-only mobile-main-content">
+            {mobileTab === "leagues" && (
+              <MobileCompetitions
+                leagues={leagueCounts}
+                liveCounts={liveByLeague}
+                allCount={Object.values(leagueCounts).reduce((a, b) => a + b, 0)}
+                liveTotal={live.length}
+                onSelectLeague={(slug) => {
+                  setSelectedLeague(slug);
+                  setTopTab("matches");
+                  setMatchSub("upcoming");
+                  setUpcomingFilter("predicted");
+                  setMobileTab("predictions");
+                }}
+              />
+            )}
+
+            {mobileTab === "predictions" && (
+              <>
+                {selectedLeague && (
+                  <div className="mobile-league-header">
+                    <button className="mini-add" onClick={() => { setSelectedLeague(null); setMobileTab("leagues"); }}>
+                      {"\u2190"} Leagues
+                    </button>
+                    <span className="mobile-league-title">{leagueName(selectedLeague)}</span>
+                    <div className="league-view-toggle">
+                      <button
+                        className={`filter-pill ${leagueView === "matches" ? "active" : ""}`}
+                        onClick={() => setLeagueView("matches")}
+                      >
+                        Matches
+                      </button>
+                      <button
+                        className={`filter-pill ${leagueView === "table" ? "active" : ""}`}
+                        onClick={() => setLeagueView("table")}
+                      >
+                        Table
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {!selectedLeague && (
+                  <div className="upcoming-filters mobile-filters">
                     <button
-                      className={`filter-pill ${leagueView === "matches" ? "active" : ""}`}
-                      onClick={() => setLeagueView("matches")}
+                      className={`filter-pill ${upcomingFilter === "predicted" ? "active" : ""}`}
+                      onClick={() => setUpcomingFilter("predicted")}
                     >
-                      Matches
+                      Predictions ({predictions.length})
                     </button>
                     <button
-                      className={`filter-pill ${leagueView === "table" ? "active" : ""}`}
-                      onClick={() => setLeagueView("table")}
+                      className={`filter-pill ${upcomingFilter === "all" ? "active" : ""}`}
+                      onClick={() => setUpcomingFilter("all")}
                     >
-                      Table
+                      Upcoming ({next.length})
+                    </button>
+                    <button
+                      className={`filter-pill ${upcomingFilter === "value" ? "active" : ""}`}
+                      onClick={() => setUpcomingFilter("value")}
+                    >
+                      +EV ({valuePredictions.length})
                     </button>
                   </div>
-                ) : (
-                  <>
-                    <button
-                      className={`sub-pill ${matchSub === "live" ? "active" : ""}`}
-                      onClick={() => switchMatchSub("live")}
-                    >
-                      Live <span className="cnt">{live.length}</span>
-                    </button>
-                    <button
-                      className={`sub-pill ${matchSub === "upcoming" ? "active" : ""}`}
-                      onClick={() => switchMatchSub("upcoming")}
-                    >
-                      Upcoming <span className="cnt">{next.length}</span>
-                    </button>
-                    <button
-                      className={`sub-pill ${matchSub === "results" ? "active" : ""}`}
-                      onClick={() => switchMatchSub("results")}
-                    >
-                      Results <span className="cnt">{results.length}</span>
-                    </button>
-                  </>
                 )}
 
-                <div className="league-summary-inline">
-                  <span className="league-summary-name">{leagueLabel}</span>
-                  <span className="league-summary-count">{leagueFiltered.length} games</span>
-                  {!showingLeagueTableInline && (
-                    <button className="mini-add" onClick={exportCsv}>Export CSV</button>
-                  )}
-                </div>
-              </div>
-
-              {!selectedLeague && matchSub === "upcoming" && !showingLeagueTableInline && (
-                <div className="upcoming-filters">
-                  <button
-                    className={`filter-pill ${upcomingFilter === "all" ? "active" : ""}`}
-                    onClick={() => setUpcomingFilter("all")}
-                  >
-                    All fixtures ({next.length})
-                  </button>
-                  <button
-                    className={`filter-pill ${upcomingFilter === "predicted" ? "active" : ""}`}
-                    onClick={() => setUpcomingFilter("predicted")}
-                  >
-                    Predicted ({predictions.length})
-                  </button>
-                  <button
-                    className={`filter-pill ${upcomingFilter === "value" ? "active" : ""}`}
-                    onClick={() => setUpcomingFilter("value")}
-                  >
-                    +EV Value ({valuePredictions.length})
-                  </button>
-                </div>
-              )}
-
-              {!selectedLeague && matchSub !== "live" && (
-                <DateTabs dates={dates} selected={selectedDate} onSelect={setSelectedDate} />
-              )}
-            </>
-          )}
-
-          {topTab === "tables" && (
-            <div className="league-quick-pills">
-              <span className="stat-label">League:</span>
-              {TOP_5.map((slug) => (
-                <button
-                  key={slug}
-                  className={`filter-pill ${tableLeague === slug ? "active" : ""}`}
-                  onClick={() => setSelectedLeague(slug)}
-                >
-                  {leagueName(slug)}
-                </button>
-              ))}
-              {specialTablePills.map((slug) => (
-                <button
-                  key={slug}
-                  className={`filter-pill ${tableLeague === slug ? "active" : ""}`}
-                  onClick={() => setSelectedLeague(slug)}
-                >
-                  {leagueName(slug)}
-                </button>
-              ))}
-              {selectedLeague && !TOP_5.includes(selectedLeague) && !specialTablePills.includes(selectedLeague) && (
-                <button className="filter-pill active">{leagueName(selectedLeague)}</button>
-              )}
-            </div>
-          )}
-
-          <div key={`${topTab}-${matchSub}-${upcomingFilter}-${leagueView}-${slideKey}`} className={`slide-pane slide-${slideDir}`}>
-            {topTab === "leaderboard" ? (
-              <Leaderboard token={token} />
-            ) : topTab === "model" ? (
-              <ModelPerformance />
-            ) : topTab === "tables" ? (
-              <LeagueTable slug={tableLeague} fallbackFixtures={fallbackFixtures} />
-            ) : topTab === "lineup" ? (
-              <LineupLab predictions={predictions} token={token} />
-            ) : showingLeagueTableInline ? (
-              <LeagueTable slug={selectedLeague as string} fallbackFixtures={fallbackFixtures} />
-            ) : loading ? (
-              <div className="empty">Loading...</div>
-            ) : matchSub === "live" ? (
-              <LiveList matches={filtered} />
-            ) : matchSub === "upcoming" ? (
-              <>
-                {upcomingFilter === "value" && !selectedLeague && (
-                  <TopValueStrip predictions={filtered} onAddLeg={addLeg} />
-                )}
-                {filtered.length === 0 ? (
+                {showingLeagueTableInline || (selectedLeague && leagueView === "table") ? (
+                  <LeagueTable slug={selectedLeague as string} fallbackFixtures={fallbackFixtures} />
+                ) : loading ? (
+                  <div className="empty">Loading...</div>
+                ) : filtered.length === 0 ? (
                   <div className="empty">No matches match this filter.</div>
                 ) : (
-                  <MatchList predictions={filtered} token={token} onAddLeg={addLeg} />
+                  <>
+                    {!selectedLeague && upcomingFilter === "value" && (
+                      <TopValueStrip predictions={filtered} onAddLeg={addLeg} />
+                    )}
+                    <MatchList predictions={filtered} token={token} onAddLeg={addLeg} />
+                  </>
                 )}
               </>
-            ) : filtered.length === 0 ? (
-              <div className="empty">No results match this filter.</div>
-            ) : (
-              <ResultsList results={filtered} />
+            )}
+
+            {mobileTab === "live" && (
+              loading ? <div className="empty">Loading...</div> : <LiveList matches={live} />
+            )}
+
+            {mobileTab === "lab" && (
+              <LineupLab predictions={predictions} token={token} />
+            )}
+
+            {mobileTab === "more" && (
+              <div className="mobile-more-wrap">
+                {mobileMoreView === "menu" && (
+                  <div className="mobile-more-menu">
+                    <div className="mobile-more-user">
+                      <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+                      <div>
+                        <div className="mobile-more-name">{user.name}</div>
+                        <div className="mobile-more-email">{user.email}</div>
+                      </div>
+                    </div>
+                    <button className="mobile-more-item" onClick={() => setMobileMoreView("leaderboard")}>
+                      <span>Leaderboard</span>
+                      <span>{"\u203A"}</span>
+                    </button>
+                    <button className="mobile-more-item" onClick={() => setMobileMoreView("model")}>
+                      <span>Model Performance</span>
+                      <span>{"\u203A"}</span>
+                    </button>
+                    <button
+                      className="mobile-more-item"
+                      onClick={() => {
+                        setTopTab("matches");
+                        setMatchSub("upcoming");
+                        setSelectedLeague(null);
+                        setMobileTab("leagues");
+                      }}
+                    >
+                      <span>Competitions & Leagues</span>
+                      <span>{"\u203A"}</span>
+                    </button>
+                    <button className="mobile-more-item danger" onClick={handleLogout}>
+                      <span>Log out</span>
+                      <span>{"\u203A"}</span>
+                    </button>
+                  </div>
+                )}
+                {mobileMoreView === "leaderboard" && (
+                  <div>
+                    <div className="mobile-subhead">
+                      <button className="mini-add" onClick={() => setMobileMoreView("menu")}>{"\u2190"} Back</button>
+                      <span>Leaderboard</span>
+                    </div>
+                    <Leaderboard token={token} />
+                  </div>
+                )}
+                {mobileMoreView === "model" && (
+                  <div>
+                    <div className="mobile-subhead">
+                      <button className="mini-add" onClick={() => setMobileMoreView("menu")}>{"\u2190"} Back</button>
+                      <span>Model Performance</span>
+                    </div>
+                    <ModelPerformance />
+                  </div>
+                )}
+              </div>
             )}
           </div>
+
+          {/* ===== DESKTOP VIEWS ===== */}
+          <div className="desktop-only">
+            {topTab === "matches" && (
+              <>
+                <div className="match-subbar">
+                  {selectedLeague ? (
+                    <div className="league-view-toggle">
+                      <button
+                        className={`filter-pill ${leagueView === "matches" ? "active" : ""}`}
+                        onClick={() => setLeagueView("matches")}
+                      >
+                        Matches
+                      </button>
+                      <button
+                        className={`filter-pill ${leagueView === "table" ? "active" : ""}`}
+                        onClick={() => setLeagueView("table")}
+                      >
+                        Table
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        className={`sub-pill ${matchSub === "live" ? "active" : ""}`}
+                        onClick={() => switchMatchSub("live")}
+                      >
+                        Live <span className="cnt">{live.length}</span>
+                      </button>
+                      <button
+                        className={`sub-pill ${matchSub === "upcoming" ? "active" : ""}`}
+                        onClick={() => switchMatchSub("upcoming")}
+                      >
+                        Upcoming <span className="cnt">{next.length}</span>
+                      </button>
+                      <button
+                        className={`sub-pill ${matchSub === "results" ? "active" : ""}`}
+                        onClick={() => switchMatchSub("results")}
+                      >
+                        Results <span className="cnt">{results.length}</span>
+                      </button>
+                    </>
+                  )}
+
+                  <div className="league-summary-inline">
+                    <span className="league-summary-name">{leagueLabel}</span>
+                    <span className="league-summary-count">{leagueFiltered.length} games</span>
+                    {!showingLeagueTableInline && (
+                      <button className="mini-add" onClick={exportCsv}>Export CSV</button>
+                    )}
+                  </div>
+                </div>
+
+                {!selectedLeague && matchSub === "upcoming" && !showingLeagueTableInline && (
+                  <div className="upcoming-filters">
+                    <button
+                      className={`filter-pill ${upcomingFilter === "all" ? "active" : ""}`}
+                      onClick={() => setUpcomingFilter("all")}
+                    >
+                      All fixtures ({next.length})
+                    </button>
+                    <button
+                      className={`filter-pill ${upcomingFilter === "predicted" ? "active" : ""}`}
+                      onClick={() => setUpcomingFilter("predicted")}
+                    >
+                      Predicted ({predictions.length})
+                    </button>
+                    <button
+                      className={`filter-pill ${upcomingFilter === "value" ? "active" : ""}`}
+                      onClick={() => setUpcomingFilter("value")}
+                    >
+                      +EV Value ({valuePredictions.length})
+                    </button>
+                  </div>
+                )}
+
+                {!selectedLeague && matchSub !== "live" && (
+                  <DateTabs dates={dates} selected={selectedDate} onSelect={setSelectedDate} />
+                )}
+              </>
+            )}
+
+            {topTab === "tables" && (
+              <div className="league-quick-pills">
+                <span className="stat-label">League:</span>
+                {TOP_5.map((slug) => (
+                  <button
+                    key={slug}
+                    className={`filter-pill ${tableLeague === slug ? "active" : ""}`}
+                    onClick={() => setSelectedLeague(slug)}
+                  >
+                    {leagueName(slug)}
+                  </button>
+                ))}
+                {specialTablePills.map((slug) => (
+                  <button
+                    key={slug}
+                    className={`filter-pill ${tableLeague === slug ? "active" : ""}`}
+                    onClick={() => setSelectedLeague(slug)}
+                  >
+                    {leagueName(slug)}
+                  </button>
+                ))}
+                {selectedLeague && !TOP_5.includes(selectedLeague) && !specialTablePills.includes(selectedLeague) && (
+                  <button className="filter-pill active">{leagueName(selectedLeague)}</button>
+                )}
+              </div>
+            )}
+
+            <div key={`${topTab}-${matchSub}-${upcomingFilter}-${leagueView}-${slideKey}`} className={`slide-pane slide-${slideDir}`}>
+              {topTab === "leaderboard" ? (
+                <Leaderboard token={token} />
+              ) : topTab === "model" ? (
+                <ModelPerformance />
+              ) : topTab === "tables" ? (
+                <LeagueTable slug={tableLeague} fallbackFixtures={fallbackFixtures} />
+              ) : topTab === "lineup" ? (
+                <LineupLab predictions={predictions} token={token} />
+              ) : showingLeagueTableInline ? (
+                <LeagueTable slug={selectedLeague as string} fallbackFixtures={fallbackFixtures} />
+              ) : loading ? (
+                <div className="empty">Loading...</div>
+              ) : matchSub === "live" ? (
+                <LiveList matches={filtered} />
+              ) : matchSub === "upcoming" ? (
+                <>
+                  {upcomingFilter === "value" && !selectedLeague && (
+                    <TopValueStrip predictions={filtered} onAddLeg={addLeg} />
+                  )}
+                  {filtered.length === 0 ? (
+                    <div className="empty">No matches match this filter.</div>
+                  ) : (
+                    <MatchList predictions={filtered} token={token} onAddLeg={addLeg} />
+                  )}
+                </>
+              ) : filtered.length === 0 ? (
+                <div className="empty">No results match this filter.</div>
+              ) : (
+                <ResultsList results={filtered} />
+              )}
+            </div>
+          </div>
         </main>
+      </div>
+
+      {/* Mobile bottom nav */}
+      <div className="mobile-only">
+        <MobileBottomNav active={mobileTab} liveCount={live.length} onSelect={handleMobileTab} />
       </div>
 
       <BetSlip

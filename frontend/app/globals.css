@@ -1161,3 +1161,275 @@ button{font:inherit;color:inherit}
   padding: 1px 4px;
   white-space: nowrap;
 }
+
+
+/* ============================================================
+   MOBILE APP SHELL (Flashscore-inspired)
+   ============================================================ */
+.mobile-only { display: none; }
+.desktop-only { display: block; }
+
+@media (max-width: 900px) {
+  .desktop-only { display: none !important; }
+  .mobile-only { display: block; }
+
+  html, body { overflow-x: hidden; }
+  .app-shell { padding-bottom: 64px; background: #07131a; }
+
+  /* Mobile topbar */
+  .mobile-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    height: 52px;
+    background: #001e28;
+    border-bottom: 1px solid #12303d;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+  }
+  .mobile-brand { display: flex; align-items: center; gap: 8px; }
+  .mobile-sport-label {
+    font-size: 15px;
+    font-weight: 800;
+    color: #fff;
+    letter-spacing: 0.2px;
+  }
+  .mobile-top-actions { display: flex; align-items: center; gap: 10px; }
+  .mobile-more-btn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .mobile-more-btn .avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--green);
+    color: #001e28;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 12px;
+  }
+
+  /* Flashscore date strip */
+  .mobile-date-strip {
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    background: #001e28;
+    border-bottom: 1px solid #12303d;
+    padding: 0 6px;
+    position: sticky;
+    top: 52px;
+    z-index: 55;
+  }
+  .mobile-date-strip::-webkit-scrollbar { display: none; }
+  .mobile-date-tab {
+    flex-shrink: 0;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: #8fa6b2;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 10px 12px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .mobile-date-tab.active {
+    color: #ff3b5c;
+    border-bottom-color: #ff3b5c;
+  }
+
+  .mobile-main-content { padding-bottom: 12px; }
+
+  /* Mobile filters & league header */
+  .mobile-filters {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 12px;
+    background: #07131a;
+    border-bottom: 1px solid #102a35;
+    scrollbar-width: none;
+  }
+  .mobile-filters::-webkit-scrollbar { display: none; }
+  .mobile-filters .filter-pill { flex-shrink: 0; }
+  .mobile-league-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #09181f;
+    border-bottom: 1px solid #102a35;
+    position: sticky;
+    top: 96px;
+    z-index: 40;
+  }
+  .mobile-league-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Flashscore-style competitions screen */
+  .mob-comp-wrap { background: #07131a; padding-bottom: 20px; }
+  .mob-comp-all {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    background: #09181f;
+    border-bottom: 1px solid #102a35;
+  }
+  .mob-comp-all-left { display: flex; align-items: center; gap: 10px; }
+  .mob-all-icon { font-size: 16px; color: #8fa6b2; }
+  .mob-comp-section {
+    padding: 12px 16px 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: #e5b84b;
+    background: #07131a;
+  }
+  .mob-country-group { margin-bottom: 6px; }
+  .mob-country-label {
+    padding: 8px 16px 4px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: #5f7a87;
+    text-transform: uppercase;
+  }
+  .mob-comp-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 16px;
+    background: #08151b;
+    border: none;
+    border-bottom: 1px solid #102a35;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+  }
+  .mob-comp-row:active { background: #0f2b36; }
+  .mob-comp-logo { width: 28px; display: inline-flex; justify-content: center; flex-shrink: 0; }
+  .mob-comp-main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .mob-comp-name { font-size: 15px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mob-comp-country { font-size: 11px; color: #8fa6b2; text-transform: uppercase; letter-spacing: 0.4px; }
+  .mob-comp-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .mob-comp-count { font-size: 13px; font-weight: 700; color: #8fa6b2; font-variant-numeric: tabular-nums; }
+  .mob-live-pill {
+    background: #ff0046;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    border-radius: 4px;
+    padding: 2px 6px;
+    min-width: 22px;
+    text-align: center;
+  }
+
+  /* Bottom navigation bar */
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 60px;
+    background: #001e28;
+    border-top: 1px solid #12303d;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    z-index: 100;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  .mobile-nav-item {
+    flex: 1;
+    background: transparent;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    color: #7f96a3;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 2px;
+  }
+  .mobile-nav-item.active { color: var(--green); }
+  .mobile-nav-icon { position: relative; display: inline-flex; }
+  .mobile-live-badge {
+    position: absolute;
+    top: -4px;
+    right: -10px;
+    background: #ff0046;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    border-radius: 999px;
+    padding: 1px 4px;
+    min-width: 14px;
+    text-align: center;
+  }
+  .mobile-nav-label { font-size: 10px; }
+
+  /* More / profile menu */
+  .mobile-more-wrap { padding: 12px; }
+  .mobile-more-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #0b1f29;
+    border: 1px solid #173642;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .mobile-more-name { font-size: 15px; font-weight: 800; color: #fff; }
+  .mobile-more-email { font-size: 12px; color: #8fa6b2; }
+  .mobile-more-item {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 14px;
+    background: #08151b;
+    border: 1px solid #102a35;
+    border-radius: 8px;
+    color: #eaf4f8;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  .mobile-more-item.danger { color: #ff5a6e; }
+  .mobile-subhead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 4px 12px;
+    font-size: 15px;
+    font-weight: 800;
+    color: #fff;
+  }
+}
