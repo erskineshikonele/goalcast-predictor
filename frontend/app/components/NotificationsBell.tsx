@@ -29,44 +29,47 @@ export default function NotificationsBell({ token }: { token: string | null }) {
   const [digestMsg, setDigestMsg] = useState("");
 
   const load = useCallback(
-    (showSpinner = false) => {
+    async (showSpinner = false, markSeen = false): Promise<void> => {
       if (!token) return;
       if (showSpinner) setLoading(true);
-      fetch(`${API}/notifications`, { headers: { Authorization: `Bearer ${token}` } })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("notif"))))
-        .then((d) => {
-          const list = d.items || [];
-          setItems(list);
-          const seen = readSeen();
+      try {
+        const r = await fetch(`${API}/notifications`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!r.ok) return;
+        const d = await r.json();
+        const list: any[] = d.items || [];
+        setItems(list);
+
+        const seen = readSeen();
+        if (markSeen) {
+          list.forEach((x: any) => seen.add(String(x.id)));
+          writeSeen(seen);
+          setUnread(0);
+        } else {
           const newCount = list.filter((x: any) => !seen.has(String(x.id))).length;
           setUnread(newCount);
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (showSpinner) setLoading(false);
-        });
+        }
+      } catch {
+      } finally {
+        if (showSpinner) setLoading(false);
+      }
     },
     [token]
   );
 
-  // Initial load + auto-refresh every 60s
   useEffect(() => {
     if (!token) return;
-    load();
-    const id = setInterval(() => load(false), 60000);
+    void load(false, false);
+    const id = setInterval(() => void load(false, false), 60000);
     return () => clearInterval(id);
   }, [token, load]);
 
-  // Refresh when opening the bell and mark items as seen
   const toggleOpen = () => {
     const next = !open;
     setOpen(next);
     if (next) {
-      load(true).then(() => {});
-      const seen = readSeen();
-      items.forEach((x: any) => seen.add(String(x.id)));
-      writeSeen(seen);
-      setUnread(0);
+      void load(true, true);
     }
   };
 
@@ -96,10 +99,16 @@ export default function NotificationsBell({ token }: { token: string | null }) {
           <div className="notif-head">
             <b>Alerts & Picks</b>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <button className="slip-clear" onClick={() => load(true)} disabled={loading}>
+              <button
+                className="slip-clear"
+                onClick={() => void load(true, false)}
+                disabled={loading}
+              >
                 {loading ? "..." : "Refresh"}
               </button>
-              <button className="slip-clear" onClick={() => setOpen(false)}>Close</button>
+              <button className="slip-clear" onClick={() => setOpen(false)}>
+                Close
+              </button>
             </div>
           </div>
           <div className="notif-list">
